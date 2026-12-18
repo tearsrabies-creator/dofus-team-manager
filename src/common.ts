@@ -276,9 +276,35 @@ export function currentTheme(): Theme {
   return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-/** Applique le thème à la page : le CSS réagit à l'attribut `data-theme`. */
+/**
+ * Les palettes de couleurs : chacune existe en version jour (thème clair) et
+ * nuit (thème sombre). Les couleurs elles-mêmes sont dans styles.css.
+ */
+export const PALETTES = [
+  { id: "classique", name: "Classique" },
+  { id: "sylve", name: "Sylve" },
+  { id: "abysse", name: "Abysse" },
+  { id: "amethyste", name: "Améthyste" },
+  { id: "desert", name: "Désert" },
+  { id: "givre", name: "Givre" },
+  { id: "contraste", name: "Contraste élevé" },
+] as const;
+
+export type Palette = (typeof PALETTES)[number]["id"];
+
+/** La palette choisie (Classique par défaut). */
+export function currentPalette(): Palette {
+  const chosen = readPref("palette");
+  return PALETTES.find((p) => p.id === chosen)?.id ?? "classique";
+}
+
+/**
+ * Applique le thème à la page : le CSS réagit aux attributs `data-theme`
+ * (jour ou nuit) et `data-palette` (les couleurs).
+ */
 export function applyTheme() {
   document.documentElement.dataset.theme = currentTheme();
+  document.documentElement.dataset.palette = currentPalette();
 }
 
 /**

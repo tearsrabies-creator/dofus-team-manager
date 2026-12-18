@@ -2,9 +2,11 @@
   Le style des deux fenêtres (principale et bandeau).
 
   Les couleurs sont définies une seule fois sous forme de variables (--nom).
-  Le thème clair est la valeur de base ; le thème sombre redéfinit les mêmes
-  variables quand la page porte l'attribut data-theme="dark" (posé par
-  common.ts selon le choix de l'utilisateur).
+  Chaque palette (data-palette) existe en version jour (data-theme="light")
+  et nuit (data-theme="dark") ; common.ts pose ces deux attributs sur la page
+  selon le choix de l'utilisateur. Les sélecteurs ne visent pas que :root :
+  les cartes de l'onglet Apparence portent aussi ces attributs pour montrer
+  chaque palette en miniature.
 */
 
 :root {
@@ -27,7 +29,21 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+/* Classique : parchemin le jour, forge la nuit. */
+[data-palette="classique"][data-theme="light"] {
+  --bg: #f4f1ea;
+  --surface: #ffffff;
+  --text: #1f1d1a;
+  --text-muted: #6b655c;
+  --border: #ddd6c8;
+  --accent: #b5651d;
+  --accent-text: #ffffff;
+  --active: #fbe9d6;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+[data-palette="classique"][data-theme="dark"] {
   --bg: #1b1a18;
   --surface: #26241f;
   --text: #ece7de;
@@ -37,6 +53,168 @@
   --accent-text: #1b1a18;
   --active: #3d2c1b;
   --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Sylve : mousse et bois. */
+[data-palette="sylve"][data-theme="light"] {
+  --bg: #eef2e8;
+  --surface: #fafcf6;
+  --text: #1c2418;
+  --text-muted: #5e6b55;
+  --border: #d3dcc8;
+  --accent: #4f7a3a;
+  --accent-text: #ffffff;
+  --active: #dfead3;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+[data-palette="sylve"][data-theme="dark"] {
+  --bg: #151a13;
+  --surface: #1e251b;
+  --text: #e3eadc;
+  --text-muted: #9aa890;
+  --border: #333d2d;
+  --accent: #8cc46a;
+  --accent-text: #151a13;
+  --active: #2a3a22;
+  --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Abysse : eaux profondes, turquoise. */
+[data-palette="abysse"][data-theme="light"] {
+  --bg: #e9f1f4;
+  --surface: #f9fcfd;
+  --text: #12222c;
+  --text-muted: #566a76;
+  --border: #cbdbe2;
+  --accent: #167a76;
+  --accent-text: #ffffff;
+  --active: #d4ecec;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+[data-palette="abysse"][data-theme="dark"] {
+  --bg: #0f1a24;
+  --surface: #172634;
+  --text: #dde9f0;
+  --text-muted: #8ea3b2;
+  --border: #263a4b;
+  --accent: #3cc6c0;
+  --accent-text: #0f1a24;
+  --active: #173c43;
+  --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Améthyste : violet et lavande. */
+[data-palette="amethyste"][data-theme="light"] {
+  --bg: #f3f0f8;
+  --surface: #fdfcff;
+  --text: #221c2c;
+  --text-muted: #6a6078;
+  --border: #ddd5ea;
+  --accent: #7a4fc4;
+  --accent-text: #ffffff;
+  --active: #e9dffa;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+[data-palette="amethyste"][data-theme="dark"] {
+  --bg: #1a1622;
+  --surface: #241e30;
+  --text: #ebe4f5;
+  --text-muted: #a598b8;
+  --border: #3a3049;
+  --accent: #b48cff;
+  --accent-text: #1a1622;
+  --active: #33284a;
+  --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Désert : sable et terre cuite. */
+[data-palette="desert"][data-theme="light"] {
+  --bg: #f6ecdc;
+  --surface: #fffaf1;
+  --text: #2a2018;
+  --text-muted: #7a6650;
+  --border: #e4d3b8;
+  --accent: #b14e28;
+  --accent-text: #ffffff;
+  --active: #f8dccb;
+  --error: #a8201a;
+  color-scheme: light;
+}
+
+[data-palette="desert"][data-theme="dark"] {
+  --bg: #201a14;
+  --surface: #2b231b;
+  --text: #f1e6d6;
+  --text-muted: #b3a08a;
+  --border: #44382b;
+  --accent: #e8875c;
+  --accent-text: #201a14;
+  --active: #45291c;
+  --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Givre : gris-bleu froid. */
+[data-palette="givre"][data-theme="light"] {
+  --bg: #eef3f7;
+  --surface: #ffffff;
+  --text: #17202a;
+  --text-muted: #5d6b78;
+  --border: #d4dee7;
+  --accent: #2f6fc4;
+  --accent-text: #ffffff;
+  --active: #dde9f8;
+  --error: #b3261e;
+  color-scheme: light;
+}
+
+[data-palette="givre"][data-theme="dark"] {
+  --bg: #141a21;
+  --surface: #1c242d;
+  --text: #e2e9f0;
+  --text-muted: #94a2b0;
+  --border: #2e3a47;
+  --accent: #6ea8f0;
+  --accent-text: #141a21;
+  --active: #1f3048;
+  --error: #f2867d;
+  color-scheme: dark;
+}
+
+/* Contraste élevé : pour la lisibilité. */
+[data-palette="contraste"][data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #000000;
+  --text-muted: #333333;
+  --border: #000000;
+  --accent: #0033cc;
+  --accent-text: #ffffff;
+  --active: #fff2a8;
+  --error: #b00000;
+  color-scheme: light;
+}
+
+[data-palette="contraste"][data-theme="dark"] {
+  --bg: #000000;
+  --surface: #0d0d0d;
+  --text: #ffffff;
+  --text-muted: #d0d0d0;
+  --border: #ffffff;
+  --accent: #ffd400;
+  --accent-text: #000000;
+  --active: #3a3000;
+  --error: #ff6b6b;
   color-scheme: dark;
 }
 
@@ -158,6 +336,22 @@ header {
 .tools {
   display: flex;
   gap: 4px;
+}
+
+/* Le bouton ☾ / ☀ : les deux symboles occupent la même case, le bouton prend
+   la largeur du plus large et ne change donc pas de taille avec le thème. */
+#theme-button {
+  display: inline-grid;
+  place-items: center;
+}
+
+#theme-button > span {
+  grid-area: 1 / 1;
+}
+
+:root[data-theme="dark"] #theme-button .to-dark,
+:root:not([data-theme="dark"]) #theme-button .to-light {
+  visibility: hidden;
 }
 
 /* La croix : rouge au survol, comme celle de Windows. */
@@ -689,4 +883,95 @@ button.character-name .class-badge {
 
 .pip button.small {
   padding: 1px 6px;
+}
+
+/* --- Onglet Apparence --- */
+
+/* Trois boutons collés : celui du milieu n'a pas de coins arrondis. */
+.segmented button:not(:first-child):not(:last-child) {
+  margin-left: -1px;
+  border-radius: 0;
+}
+
+/* Les cartes des palettes : elles ne font pas élargir la fenêtre (même astuce
+   que pour l'aide), elles passent à la ligne. */
+.palette-list {
+  width: 0;
+  min-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+
+.palette-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.palette-card.chosen {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.palette-halves {
+  display: flex;
+}
+
+/* Une moitié : ses variables sont celles de sa propre palette (attributs
+   data-palette et data-theme), d'où un aperçu fidèle. */
+button.palette-half {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: var(--bg);
+  border-radius: 0;
+}
+
+button.palette-half[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.swatch-surface {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.swatch-text {
+  width: 70%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text);
+}
+
+.swatch-accent {
+  width: 60%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+button.palette-name {
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--text);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  font-size: 0.9rem;
+}
+
+.palette-card.chosen button.palette-name {
+  color: var(--accent);
+  font-weight: 600;
 }

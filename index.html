@@ -39,7 +39,11 @@
             title="Passer en mode sombre ou clair"
             aria-label="Passer en mode sombre ou clair"
           >
-            ☾
+            <!-- Les deux symboles sont superposés : seul celui du thème vers
+                 lequel on bascule est visible, et le bouton garde la même
+                 largeur dans les deux modes (styles.css). -->
+            <span class="to-dark" aria-hidden="true">☾</span>
+            <span class="to-light" aria-hidden="true">☀</span>
           </button>
           <button id="pause-button" class="small" type="button">⏸</button>
           <button
@@ -86,6 +90,9 @@
         </button>
         <button id="tab-pip-button" class="tab" type="button" role="tab" aria-controls="tab-pip">
           Bandeau
+        </button>
+        <button id="tab-look-button" class="tab" type="button" role="tab" aria-controls="tab-look">
+          Apparence
         </button>
       </nav>
 
@@ -256,6 +263,33 @@
             <input id="pip-on-minimize" type="checkbox" />
             Afficher le bandeau quand l'application est masquée
           </label>
+        </section>
+      </div>
+
+      <!-- Onglet « Apparence » : la palette de couleurs et le mode jour / nuit,
+           communs à la fenêtre principale et au bandeau. -->
+      <div id="tab-look" class="tab-panel" role="tabpanel" aria-labelledby="tab-look-button" hidden>
+        <section>
+          <h2>Mode</h2>
+          <p class="help">
+            Auto suit le réglage clair ou sombre de Windows. Le bouton ☾ / ☀ en haut passe aussi du
+            jour à la nuit.
+          </p>
+          <div class="segmented" role="group" aria-label="Mode jour ou nuit">
+            <button id="mode-auto" class="small" type="button">Auto</button>
+            <button id="mode-light" class="small" type="button">Jour</button>
+            <button id="mode-dark" class="small" type="button">Nuit</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Thème</h2>
+          <p class="help">
+            Chaque thème a une version jour (à gauche) et une version nuit (à droite). Cliquez sur
+            une moitié pour choisir le thème et ce mode, ou sur le nom pour garder le mode actuel.
+          </p>
+          <!-- Rempli par main.ts à partir de PALETTES (common.ts). -->
+          <div id="palette-list" class="palette-list"></div>
         </section>
       </div>
     </main>
