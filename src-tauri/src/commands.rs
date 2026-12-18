@@ -18,6 +18,7 @@
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::config::Config;
+use crate::pl::{PlAction, Session};
 use crate::{clipboard, game_windows, shortcuts, updater, AppState, GameWindow};
 
 /// Note une erreur de l'interface dans le journal des problèmes
@@ -152,4 +153,38 @@ pub fn pending_update(app: AppHandle) -> Option<String> {
 #[tauri::command]
 pub fn install_update(app: AppHandle) -> Result<(), String> {
     updater::install(&app)
+}
+
+/// La séance de PL en cours (au démarrage de chaque fenêtre).
+#[tauri::command]
+pub fn pl_state(state: State<AppState>) -> Session {
+    crate::lock(&state.pl).clone()
+}
+
+/// Une action sur la séance de PL (voir `crate::pl_apply`).
+#[tauri::command]
+pub fn pl_apply(app: AppHandle, action: PlAction) -> Result<Session, String> {
+    crate::pl_apply(&app, action)
+}
+
+/// Ouvre l'Explorateur Windows sur le dossier de `pl.log`, le fichier
+/// sélectionné (ou seulement le dossier s'il n'existe pas encore).
+#[tauri::command]
+pub fn open_pl_log_folder(state: State<AppState>) -> Result<(), String> {
+    let path = &state.pl_log_path;
+    let mut command = std::process::Command::new("explorer");
+    if path.exists() {
+        command.arg(format!("/select,{}", path.display()));
+    } else {
+        let folder = path.parent().ok_or("Dossier du journal introuvable.")?;
+        std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        command.arg(folder);
+    }
+    let mut child = command.spawn().map_err(|e| e.to_string())?;
+    // On attend la fin de l'Explorateur sur un thread à part, pour ne pas
+    // bloquer l'interface ni laisser de processus orphelin.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }

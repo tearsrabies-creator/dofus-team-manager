@@ -14,7 +14,9 @@
 //! - `commands`     : les commandes appelables par l'interface ;
 //! - `updater`      : la mise à jour automatique ;
 //! - `tray`         : l'icône dans la zone de notification ;
-//! - `crash_log`    : le journal des problèmes.
+//! - `crash_log`    : le journal des problèmes ;
+//! - `pl`           : les règles des séances de PL, logique pure et testée ;
+//! - `pl_store`     : la séance de PL sur le disque et le journal `pl.log`.
 //!
 //! Légèreté : rien ne tourne en boucle côté Rust. Le programme ne se réveille
 //! que pour un raccourci, un changement de premier plan ou une demande de
@@ -30,9 +32,8 @@ mod foreground;
 mod game_windows;
 mod input;
 mod navigation;
-// Utilisé par les commandes à partir de la tâche 2 du plan PL.
-#[allow(dead_code)]
 mod pl;
+mod pl_store;
 mod shortcuts;
 mod tray;
 mod updater;
@@ -43,6 +44,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 use config::Config;
+use pl::{PlAction, Session};
 use shortcuts::{Action, Control};
 
 /// L'identifiant de l'application avant son changement de nom (version
@@ -63,6 +65,11 @@ pub struct AppState {
     pub(crate) config_path: PathBuf,
     /// Ce qui décide quels raccourcis sont actifs (voir shortcuts.rs).
     pub(crate) control: Mutex<Control>,
+    /// La séance de PL en cours (voir pl.rs), et où l'enregistrer.
+    pub(crate) pl: Mutex<Session>,
+    pub(crate) pl_path: PathBuf,
+    /// Le journal des séances de PL, à côté de `crash.log`.
+    pub(crate) pl_log_path: PathBuf,
 }
 
 /// Verrouille un `Mutex` et rend la donnée protégée.
@@ -225,6 +232,48 @@ pub(crate) fn on_foreground_changed(app: &AppHandle) {
     let _ = app.emit("foreground-changed", ());
 }
 
+/// Applique une action sur la séance de PL, d'où qu'elle vienne (onglet PL,
+/// bandeau PL, raccourci) : l'enregistre, l'écrit dans `pl.log`, puis
+/// prévient toutes les fenêtres (`pl-changed`, avec la séance) pour qu'elles
+/// se redessinent. Rend la séance à jour.
+///
+/// Si l'enregistrement échoue, la séance en mémoire reste juste : on le note
+/// dans le journal des problèmes sans bloquer l'utilisateur.
+pub(crate) fn pl_apply(app: &AppHandle, action: PlAction) -> Result<Session, String> {
+    let state = app.state::<AppState>();
+    let show = match action {
+        PlAction::SetActive { active } => Some(active),
+        _ => None,
+    };
+    let session = {
+        let mut session = lock(&state.pl);
+        let entry = session.apply(action, &crash_log::now())?;
+        if let Err(error) = pl_store::save(&session, &state.pl_path) {
+            crash_log::write(&format!("Séance de PL non enregistrée : {error}"));
+        }
+        if let Some(entry) = &entry {
+            pl_store::append_log(entry, &state.pl_log_path);
+        }
+        session.clone()
+    }; // le verrou est relâché ici, avant de prévenir l'interface
+    if let Some(active) = show {
+        show_pl_pip(app, active);
+    }
+    let _ = app.emit("pl-changed", &session);
+    Ok(session)
+}
+
+/// Affiche ou cache le bandeau PL (case « PL actif »).
+fn show_pl_pip(app: &AppHandle, visible: bool) {
+    if let Some(window) = app.get_webview_window("pl-pip") {
+        let _ = if visible {
+            window.show()
+        } else {
+            window.hide()
+        };
+    }
+}
+
 /// Point d'entrée, appelé par main.rs.
 ///
 /// # Panics
@@ -255,10 +304,15 @@ pub fn run() {
                 .with_file_name(PREVIOUS_IDENTIFIER)
                 .join("config.json");
             // `manage` confie l'état à Tauri, qui le fournira aux commandes.
+            let pl_path = config_dir.join("pl-session.json");
+            let pl_log_path = app.path().app_log_dir()?.join("pl.log");
             app.manage(AppState {
                 config: Mutex::new(Config::load_or_migrate(&config_path, &previous_path)),
                 config_path,
                 control: Mutex::new(Control::default()),
+                pl: Mutex::new(pl_store::load(&pl_path)),
+                pl_path,
+                pl_log_path,
             });
             app.manage(updater::PendingUpdate::default());
             // Le thread qui écoute le clavier (voir input.rs).
@@ -278,6 +332,10 @@ pub fn run() {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
             }
             // Cherche une nouvelle version en arrière-plan (version installée seulement).
+            // Une séance de PL active au dernier lancement : son bandeau revient.
+            if lock(&app.state::<AppState>().pl).active {
+                show_pl_pip(app.handle(), true);
+            }
             updater::check_in_background(app.handle());
             Ok(())
         })
@@ -304,7 +362,10 @@ pub fn run() {
             commands::copy_text,
             commands::reorder_taskbar,
             commands::pending_update,
-            commands::install_update
+            commands::install_update,
+            commands::pl_state,
+            commands::pl_apply,
+            commands::open_pl_log_folder
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'application");

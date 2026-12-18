@@ -73,7 +73,7 @@ pub fn write(message: &str) {
 }
 
 /// La date et l'heure locales, par exemple « 2026-10-10 14:03:27 ».
-fn now() -> String {
+pub(crate) fn now() -> String {
     // `GetLocalTime` ne peut pas échouer et ne bloque jamais.
     let t = unsafe { GetLocalTime() };
     format!(
