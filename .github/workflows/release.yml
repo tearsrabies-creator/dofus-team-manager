@@ -37,7 +37,7 @@ jobs:
       # L'action officielle de Tauri compile l'application, fabrique
       # l'installateur et le dépose dans la Release, avec `latest.json` et la
       # signature que l'application consulte pour se mettre à jour.
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Clé privée qui signe les mises à jour (secret du dépôt GitHub).
