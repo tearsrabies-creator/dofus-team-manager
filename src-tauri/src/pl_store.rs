@@ -17,17 +17,21 @@ use crate::pl::{Entry, Session};
 /// récupérer à la main) et on repart d'une séance vide plutôt que de bloquer
 /// le démarrage.
 pub fn load(path: &Path) -> Session {
-    let Ok(text) = fs::read_to_string(path) else {
-        return Session::default();
-    };
-    match serde_json::from_str(&text) {
-        Ok(session) => session,
-        Err(error) => {
-            crate::crash_log::write(&format!("Séance de PL illisible, mise de côté : {error}"));
-            let _ = fs::rename(path, path.with_file_name("pl-session.bad.json"));
-            Session::default()
+    let parsed = match fs::read_to_string(path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),
+        // Pas encore de séance enregistrée : rien à mettre de côté.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Session::default();
         }
-    }
+        // Illisible (pas du texte UTF-8...) : à mettre de côté aussi, sinon
+        // le prochain enregistrement l'écraserait.
+        Err(error) => Err(error.to_string()),
+    };
+    parsed.unwrap_or_else(|error| {
+        crate::crash_log::write(&format!("Séance de PL illisible, mise de côté : {error}"));
+        let _ = fs::rename(path, path.with_file_name("pl-session.bad.json"));
+        Session::default()
+    })
 }
 
 /// Enregistre la séance. On écrit d'abord un fichier temporaire, puis on le
@@ -157,6 +161,16 @@ mod tests {
         let dir = temp_dir("corrupt");
         let path = dir.join("pl-session.json");
         fs::write(&path, "{pas du json").expect("écriture");
+        assert_eq!(load(&path), Session::default());
+        assert!(dir.join("pl-session.bad.json").exists());
+    }
+
+    #[test]
+    fn unreadable_text_is_set_aside() {
+        // Pas de l'UTF-8 valide : illisible sans même être du JSON.
+        let dir = temp_dir("not-utf8");
+        let path = dir.join("pl-session.json");
+        fs::write(&path, [0xff, 0xfe, 0x00, 0x7b]).expect("écriture");
         assert_eq!(load(&path), Session::default());
         assert!(dir.join("pl-session.bad.json").exists());
     }

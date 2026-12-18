@@ -3,7 +3,7 @@
 // exactement les mêmes montants.
 
 import { describe, expect, it } from "vitest";
-import { combats, kamas, owed, PlClient, remaining, unitPrice } from "./pl";
+import { combats, kamas, lastEntryKey, owed, PlClient, PlEntry, remaining, unitPrice } from "./pl";
 
 const client = (lots: [number, number][], customPrice: number | null = null): PlClient => ({
   name: "A",
@@ -43,5 +43,27 @@ describe("unitPrice", () => {
   it("prend le prix perso, sinon le prix d'un combat", () => {
     expect(unitPrice({ price: 10000 }, client([], null))).toBe(10000);
     expect(unitPrice({ price: 10000 }, client([], 8000))).toBe(8000);
+  });
+});
+
+describe("lastEntryKey", () => {
+  const entry = (title: string, lines: string[] = []): PlEntry => ({
+    at: "2026-12-18 14:10:43",
+    kind: "fight",
+    title,
+    detail: "",
+    lines,
+  });
+
+  it("change quand une entrée arrive, même si le journal plafonné garde sa longueur", () => {
+    const before = Array.from({ length: 200 }, (_, i) => entry(`n${i}`));
+    const after = [...before.slice(1), entry("Fin de combat", ["A : 1 combat"])];
+    expect(after).toHaveLength(200);
+    expect(lastEntryKey(after)).not.toBe(lastEntryKey(before));
+  });
+
+  it("reste la même sans nouvelle entrée", () => {
+    const journal = [entry("a"), entry("b")];
+    expect(lastEntryKey([...journal])).toBe(lastEntryKey(journal));
   });
 });

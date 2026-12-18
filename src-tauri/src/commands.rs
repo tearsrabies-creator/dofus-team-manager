@@ -15,6 +15,8 @@
 // ne s'applique pas ici.
 #![allow(clippy::needless_pass_by_value)]
 
+use std::os::windows::process::CommandExt;
+
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::config::Config;
@@ -172,9 +174,10 @@ pub fn pl_apply(app: AppHandle, action: PlAction) -> Result<Session, String> {
 #[tauri::command]
 pub fn open_pl_log_folder(state: State<AppState>) -> Result<(), String> {
     let path = &state.pl_log_path;
+    // `raw_arg` (CommandExt) : l'argument est passé tel quel, sans guillemets ajoutés.
     let mut command = std::process::Command::new("explorer");
     if path.exists() {
-        command.arg(format!("/select,{}", path.display()));
+        command.raw_arg(explorer_select_arg(path));
     } else {
         let folder = path.parent().ok_or("Dossier du journal introuvable.")?;
         std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
@@ -210,4 +213,27 @@ pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(
         }
     }
     Ok(())
+}
+
+/// L'argument de l'Explorateur qui sélectionne un fichier :
+/// `/select,"C:\...\pl.log"`. Les guillemets entourent le chemin seul :
+/// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
+/// ce que Rust ferait de lui-même si le chemin contient une espace (nom
+/// d'utilisateur Windows « Jean Dupont »...).
+fn explorer_select_arg(path: &std::path::Path) -> String {
+    format!("/select,\"{}\"", path.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn select_argument_quotes_paths_with_spaces() {
+        let path = std::path::Path::new(r"C:\Users\Jean Dupont\AppData\Local\x\logs\pl.log");
+        assert_eq!(
+            explorer_select_arg(path),
+            r#"/select,"C:\Users\Jean Dupont\AppData\Local\x\logs\pl.log""#
+        );
+    }
 }

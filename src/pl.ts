@@ -132,6 +132,15 @@ export function canFight(session: PlSession): boolean {
 // ---------------------------------------------------------------------------
 
 /**
+ * Ce qui distingue la dernière entrée du journal : sert à savoir si une
+ * entrée est arrivée. La longueur ne suffit pas : Rust ne garde que les 200
+ * dernières, elle cesse donc de changer.
+ */
+export function lastEntryKey(journal: PlEntry[]): string {
+  return JSON.stringify([journal.length, journal[journal.length - 1] ?? null]);
+}
+
+/**
  * Une entrée du journal : l'heure (masquable par la classe `no-time` sur le
  * journal), le titre coloré selon le type (classe `kind-...`), le détail,
  * puis une ligne par client.

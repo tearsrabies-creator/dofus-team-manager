@@ -388,7 +388,14 @@
               Afficher l'heure
             </label>
           </h2>
-          <div id="pl-journal" class="pl-journal" aria-live="polite"></div>
+          <!-- `data-tauri-drag-region="false"` : sa barre de défilement se saisit
+               à la souris (sinon on déplacerait la fenêtre). -->
+          <div
+            id="pl-journal"
+            class="pl-journal"
+            aria-live="polite"
+            data-tauri-drag-region="false"
+          ></div>
         </section>
       </div>
 

@@ -33,3 +33,12 @@ describe("renderClientCell", () => {
     for (const button of buttons) expect(button.tabIndex).toBe(-1);
   });
 });
+
+describe("journal de l'onglet PL", () => {
+  it("se fait défiler à la souris au lieu de déplacer la fenêtre", async () => {
+    const { readFileSync } = await import("node:fs");
+    const page = new DOMParser().parseFromString(readFileSync("index.html", "utf-8"), "text/html");
+    const journal = page.getElementById("pl-journal");
+    expect(journal?.getAttribute("data-tauri-drag-region")).toBe("false");
+  });
+});

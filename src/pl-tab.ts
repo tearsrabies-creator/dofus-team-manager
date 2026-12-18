@@ -13,6 +13,7 @@ import {
   canFight,
   combats,
   kamas,
+  lastEntryKey,
   owed,
   PlAction,
   PlClient,
@@ -30,8 +31,8 @@ const input = (id: string) => el(id) as HTMLInputElement;
 let session: PlSession | undefined;
 /** La même, une fois reçue : le reste du fichier ne s'en sert qu'après. */
 let current: PlSession;
-/** Le nombre d'entrées du journal déjà affichées (pour ne défiler qu'au besoin). */
-let shownEntries = -1;
+/** La dernière entrée du journal déjà affichée (pour ne défiler qu'au besoin). */
+let shownEntry = "";
 /** Vrai si un redessin des clients attend la fin d'une saisie de prix. */
 let clientsPending = false;
 /** Appelée après chaque redessin (l'aperçu du bandeau PL suit la séance). */
@@ -210,8 +211,9 @@ async function removeClient(client: PlClient): Promise<void> {
 function renderJournal(): void {
   const journal = el("pl-journal");
   journal.replaceChildren(...current.journal.map(renderEntry));
-  if (current.journal.length !== shownEntries) {
-    shownEntries = current.journal.length;
+  const key = lastEntryKey(current.journal);
+  if (key !== shownEntry) {
+    shownEntry = key;
     journal.scrollTop = journal.scrollHeight;
   }
 }
