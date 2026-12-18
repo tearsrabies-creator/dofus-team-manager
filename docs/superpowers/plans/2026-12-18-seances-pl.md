@@ -25,7 +25,7 @@
 
 1. **Annuler après un retrait ou un paiement** : annuler un combat après avoir retiré un client ou ajouté un lot doit rendre le combat au bon lot (identifié, pas par position), ignorer le client retiré et garder des totaux justes. Testé à la tâche 1.
 2. **Fichier de séance abîmé ou d'une version future** : un `pl-session.json` illisible ne doit pas empêcher le démarrage. On repart d'une séance vide et on garde l'ancien fichier sous `pl-session.bad.json`. Testé à la tâche 2.
-3. **Noms de clients à la casse près, ou avec des espaces autour** : « bidule  » et « Bidule » désignent le même client, et un nom vide est refusé. Testé à la tâche 1.
+3. **Noms de clients à la casse près, ou avec des espaces autour** : « bidule » et « Bidule » désignent le même client, et un nom vide est refusé. Testé à la tâche 1.
 4. **Champ de prix vidé ou négatif** : vider le prix d'un client le remet au défaut. Un prix global vide ou invalide ne change rien et laisse le champ revenir à la valeur actuelle. Testé aux tâches 1 et 5.
 5. **Le bandeau PL ne doit pas garder le focus** après « + client », y compris quand on valide avec Entrée, annule avec Échap, ou clique dans le jeu sans valider. Le focus revient à la fenêtre d'avant et la fenêtre redevient non activable. C'est vérifié à la main à la tâche 6, car l'environnement de test n'a pas de fenêtres.
 
@@ -34,10 +34,12 @@
 ### Task 1 : modèle et règles de la séance (Rust, pur)
 
 **Files:**
+
 - Create: `src-tauri/src/pl.rs`
 - Modify: `src-tauri/src/lib.rs` (ligne `mod pl;` et entrée dans la liste des modules du commentaire d'en-tête)
 
 **Interfaces:**
+
 - Produces (toutes les structures en `#[derive(Debug, Clone, Serialize, Deserialize)]`, `#[serde(default, rename_all = "camelCase")]` quand c'est utile) :
   - `pub struct Lot { pub id: u64, pub count: u32, pub price: u64 }`
   - `pub struct Client { pub name: String, pub custom_price: Option<u64>, pub lots: Vec<Lot> }`
@@ -50,6 +52,7 @@
   - `pub fn unit_price(&self, client: &Client) -> u64` (prix perso, sinon prix global), `pub fn remaining(client: &Client) -> u32`, `pub fn owed(client: &Client) -> u64`, `pub fn kamas(n: u64) -> String`, `pub fn combats(n: u32) -> String` (« 4 combats »)
 
 Règles (spec, partie « Modèle et règles d'argent ») :
+
 - Les noms sont comparés après `trim()`, sans tenir compte de la casse (`to_lowercase`). Le nom gardé est celui de la première saisie.
 - `AddClient` sur un nom existant se comporte comme `Buy`. Le `price` d'`AddClient` égal au prix global devient `None`.
 - `Buy` crée un lot `{ id: next_lot_id, count, price: unit_price }` et ajoute `count × price` à `collected`.
@@ -62,13 +65,14 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 - Textes des entrées : reprendre exactement le tableau « Journal » de la spec (titres, détails, une ligne par client).
 
 - [ ] **Step 1 : écrire les tests qui échouent** dans `#[cfg(test)] mod tests` de `pl.rs`. Avec `const AT: &str = "2026-12-18 14:00:00";` et une séance à `price = 10_000` :
+
   - `add_then_fight_consumes_oldest_lot` : AddClient Tartenpion 5, Buy Tartenpion 5 après `SetPrice 12_000`, puis Fight. On attend `remaining = 9`, `earned = 10_000`, `collected = 110_000`, `owed = 4×10_000 + 5×12_000`.
   - `fight_entry_lists_every_client` : deux clients (5 et 1), deux Fight. L'entrée a le titre `"Fin de combat"`, le détail `"— reste :"` et les lignes `["Tartenpion : 3 combats", "Bidule : 0 combat"]`. Le second Fight ne touche pas Bidule.
   - `fight_without_remaining_does_nothing` : `apply(Fight)` rend `Ok(None)` et `history` reste vide.
   - `undo_restores_exact_lot_after_payment_and_correction` : AddClient A 1 ; Fight ; Buy A 5 au nouveau prix 12_000 ; Correct A ; Undo. On attend que le lot d'origine (10_000) soit recréé avec `count = 1`, que `earned` revienne à 0 et que `remaining = 5`.
   - `undo_skips_removed_client` : A 5, B 5, Fight, Remove B, Undo. On attend `remaining(A) = 5` et `earned = 10_000` (le combat de B reste gagné).
   - `remove_refunds_remaining` : A 5, Fight, Remove A. On attend `collected = 10_000` et `earned = 10_000`, et les lignes de l'entrée `["A : 4 combats non faits, 40 000 k à rendre"]` (U+202F dans le montant).
-  - `names_match_trimmed_and_case_insensitive` : AddClient « Bidule », puis AddClient « bidule  » 2. Il reste un seul client « Bidule », avec 2 lots.
+  - `names_match_trimmed_and_case_insensitive` : AddClient « Bidule », puis AddClient « bidule » 2. Il reste un seul client « Bidule », avec 2 lots.
   - `empty_name_is_refused` : `AddClient { name: "  " }` rend `Err`.
   - `client_price_back_to_default` : `SetClientPrice A Some(8_000)`, puis `Some(10_000)`. On attend `custom_price = None`. Un `Buy` ultérieur après `SetPrice 12_000` utilise 12_000.
   - `end_session_reports_and_resets` : l'entrée a le kind `EndSession`, avec un détail qui contient « encaissé », « gagné » et « à rendre », et une ligne par client à qui il reste des combats. Après : `clients` vide, `collected = earned = 0`, `price` gardé.
@@ -83,10 +87,12 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 2 : enregistrement, pl.log, commandes et événement
 
 **Files:**
+
 - Create: `src-tauri/src/pl_store.rs`
 - Modify: `src-tauri/src/lib.rs` (`AppState`, `setup`, `invoke_handler`), `src-tauri/src/commands.rs`, `src-tauri/src/crash_log.rs` (`now` en `pub(crate)`), `src-tauri/capabilities/default.json` (fenêtre `pl-pip`, permission `core:window:allow-set-focusable`)
 
 **Interfaces:**
+
 - Consumes : `Session`, `PlAction`, `Entry` (tâche 1).
 - Produces :
   - `pl_store::load(path: &Path) -> Session` : fichier absent → `Session::default()`. Fichier illisible → renommé en `pl-session.bad.json`, puis `Session::default()`.
@@ -111,10 +117,13 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 3 : raccourci « combat terminé »
 
 **Files:**
+
 - Modify: `src-tauri/src/config.rs`, `src-tauri/src/shortcuts.rs`, `src-tauri/src/lib.rs` (`run_action`), `src/common.ts` (`Shortcuts`)
 
 **Interfaces:**
+
 - Produces :
+
   - `Shortcuts.pl_fight: String`, avec `#[serde(rename = "plFight")]`, vide par défaut. En TS : `plFight: string`.
   - `Action::PlFight`, ajouté par `build_bindings` en `Mode::All` uniquement, avec le libellé « Combat terminé ».
   - Dans `run_action`, `Action::PlFight` appelle `pl_apply(app, PlAction::Fight)`. Une erreur est notée dans `crash_log`.
@@ -130,11 +139,14 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 4 : bandeaux paramétrables par genre (refactorisation sans changement visible)
 
 **Files:**
+
 - Modify: `src/pip-layout.ts`, `src/pip.ts`, `src/main.ts`, `src/common.ts`
 - Create: `src/pip-window.ts`, `src/pip-layout.test.ts`
 
 **Interfaces:**
+
 - Produces :
+
   - `export type PipKind = "team" | "pl";`
   - `export function pipPrefKey(kind: PipKind, name: "orientation" | "position" | `lines-${Orientation}`): string`, dans `pip-layout.ts`. Pour `team`, elle rend les clés actuelles inchangées (`pip-orientation`, `pip-position`, `pip-lines-vertical`…), pour garder les réglages des utilisateurs. Pour `pl`, elle préfixe par `pl-` (`pl-pip-orientation`…).
   - `readOrientation(kind)`, `writeOrientation(kind, o)`, `readLines(kind, o)`, `saveLines(kind, o, n)`, `isPipPref(kind, key)` : le paramètre `kind` est ajouté en premier.
@@ -153,10 +165,12 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 5 : onglet « PL »
 
 **Files:**
+
 - Create: `src/pl.ts` (types et formatage partagés), `src/pl.test.ts`, `src/pl-tab.ts`
 - Modify: `index.html` (bouton d'onglet entre Bandeau et Apparence, panneau `tab-pl`), `src/main.ts` (`Tab` devient `"team" | "pip" | "pl" | "look"` ; appel de `startPlTab()`), `src/styles.css`
 
 **Interfaces:**
+
 - Consumes : les commandes `pl_state`, `pl_apply`, `open_pl_log_folder` et l'événement `pl-changed` (tâche 2), le raccourci `plFight` (tâche 3).
 - Produces, dans `src/pl.ts` :
   - les types TS qui reflètent la `Session` en camelCase : `PlSession`, `PlClient`, `PlLot`, `PlEntry`, `PlEntryKind`, `PlAction` (union discriminée par `type`, mêmes noms que Rust) ;
@@ -181,10 +195,12 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 6 : bandeau PL
 
 **Files:**
+
 - Create: `pl-pip.html`, `src/pl-pip.ts`
 - Modify: `src-tauri/tauri.conf.json` (fenêtre `pl-pip`, mêmes options que `pip` avec `"url": "pl-pip.html"`), `vite.config.ts` (entrée `plPip: "pl-pip.html"`), `src-tauri/src/commands.rs` (`pl_input`), `src/common.ts` (`plPipWindow()`, `restoreMain({ hidePip })`), `src/pl.ts` (`renderClientCell`), `src/styles.css`
 
 **Interfaces:**
+
 - Consumes : `managePipWindow("pl", …)` et `placePip("pl")` (tâche 4), `PlSession`, `applyPl`, `kamas` (tâche 5), `pl-changed` (tâche 2).
 - Produces :
   - `renderClientCell(c: PlClient, interactive: boolean): HTMLElement`, dans `pl.ts` : nom, reste, +1, +5, ✕. La classe `done` est posée quand il ne reste rien. L'aperçu de la tâche 7 l'utilise avec `interactive = false`.
@@ -203,9 +219,11 @@ Règles (spec, partie « Modèle et règles d'argent ») :
 ### Task 7 : onglet « Bandeau » pour les deux bandeaux, et README
 
 **Files:**
+
 - Modify: `index.html` (sélecteur « Comptes | PL » en tête de `tab-pip`, paragraphe de rappel pour le PL), `src/main.ts` (l'aperçu et les réglages utilisent un `pickedPip: PipKind`, avec la préférence `pip-settings-kind`), `src/styles.css`, `README.md`
 
 **Interfaces:**
+
 - Consumes : `PipKind` et les fonctions de préférences paramétrées (tâche 4), `renderClientCell` (tâche 6), `PlSession` (via `pl_state` et `pl-changed`).
 - Comportement : en mode PL, l'aperçu affiche les clients réels de la séance, ou une cellule « Aucun client » quand il n'y en a pas. L'orientation, la répartition, « Tailles par défaut » et l'étirement s'appliquent aux clés `pl-pip-…`. La section Affichage est remplacée par le texte : « Le bandeau PL s'affiche quand la case « PL actif » de l'onglet PL est cochée. »
 - README : ajouter à la liste des fonctionnalités l'onglet PL, le bandeau PL et le raccourci. Dans « Configuration », ajouter `pl-session.json` (dans le même dossier que `config.json`), `pl.log` (à côté de `crash.log`) et la clé `plFight`. Dans la liste des onglets, passer à quatre onglets.

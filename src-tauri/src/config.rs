@@ -71,6 +71,10 @@ pub struct Shortcuts {
     /// En JSON, il s'écrit comme un objet : `{ "Joueur1": "Alt+Digit1" }`.
     #[serde(alias = "personnages")]
     pub characters: BTreeMap<String, String>,
+    /// « Combat terminé » d'une séance de PL (voir pl.rs). Vide par défaut.
+    /// `rename` : en JSON, `plFight`, à la façon JavaScript.
+    #[serde(rename = "plFight")]
+    pub pl_fight: String,
 }
 
 // `impl Default for ...` écrit à la main : contrairement aux autres
@@ -82,6 +86,7 @@ impl Default for Shortcuts {
             previous: "Control+Shift+Tab".into(),
             toggle: String::new(),
             characters: BTreeMap::new(),
+            pl_fight: String::new(),
         }
     }
 }
@@ -203,6 +208,17 @@ mod tests {
         let config: Config = serde_json::from_str(r#"{ "order": ["Joueur1"] }"#).unwrap();
         assert_eq!(config.order, vec!["Joueur1".to_string()]);
         assert_eq!(config.shortcuts.next, "Control+Tab");
+    }
+
+    #[test]
+    fn pl_fight_shortcut_read_and_defaulted() {
+        let old: Config = serde_json::from_str(r#"{ "shortcuts": { "next": "F2" } }"#).unwrap();
+        assert_eq!(old.shortcuts.pl_fight, "");
+        let new: Config =
+            serde_json::from_str(r#"{ "shortcuts": { "plFight": "Control+Alt+KeyF" } }"#).unwrap();
+        assert_eq!(new.shortcuts.pl_fight, "Control+Alt+KeyF");
+        let text = serde_json::to_string(&new).unwrap();
+        assert!(text.contains(r#""plFight":"Control+Alt+KeyF""#));
     }
 
     #[test]

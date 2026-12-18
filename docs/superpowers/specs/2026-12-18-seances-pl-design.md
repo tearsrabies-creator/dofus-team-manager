@@ -43,10 +43,10 @@ En PL (power leveling), des clients — personnages d'autres joueurs, **jamais**
 - Encaissé et gagné sont des **totaux de séance gardés à part**, et non recalculés à partir des clients présents : retirer un client ne les efface pas (décision de l'utilisateur).
 - Ajouter un client dont le nom existe déjà (sans tenir compte de la casse) revient à lui ajouter des combats.
 - **Correction (−)**, dans l'onglet seulement : retire un combat payé par erreur, en prenant le lot le plus récent ; l'encaissé baisse d'autant.
-- **Annuler (↶)** : annule le dernier « combat terminé », et peut remonter plusieurs combats en arrière. Ce n'est pas une annulation générale des autres actions. *(Choix du concepteur)* L'annulation rend exactement les combats consommés, avec leur prix d'origine, aux clients encore présents, même après des paiements, des corrections ou des changements de prix intervenus depuis ; un client retiré entre-temps est ignoré. Gagné baisse d'autant.
-- **Retirer un client (✕)** : demande une confirmation s'il lui reste des combats, en affichant ce qui est à rendre. Dans l'onglet, c'est une confirmation classique. *(Choix du concepteur)* Dans le bandeau PL, qui ne doit pas prendre le focus, le ✕ devient « ✕ ? » et un second clic sur la même case confirme ; ce mode s'annule au bout de quelques secondes ou en cliquant ailleurs.
+- **Annuler (↶)** : annule le dernier « combat terminé », et peut remonter plusieurs combats en arrière. Ce n'est pas une annulation générale des autres actions. _(Choix du concepteur)_ L'annulation rend exactement les combats consommés, avec leur prix d'origine, aux clients encore présents, même après des paiements, des corrections ou des changements de prix intervenus depuis ; un client retiré entre-temps est ignoré. Gagné baisse d'autant.
+- **Retirer un client (✕)** : demande une confirmation s'il lui reste des combats, en affichant ce qui est à rendre. Dans l'onglet, c'est une confirmation classique. _(Choix du concepteur)_ Dans le bandeau PL, qui ne doit pas prendre le focus, le ✕ devient « ✕ ? » et un second clic sur la même case confirme ; ce mode s'annule au bout de quelques secondes ou en cliquant ailleurs.
 - **Retirer un client à qui il reste des combats = on le rembourse** (décision de l'utilisateur). Ses combats déjà faits restent dans gagné, l'encaissé baisse du montant rendu, et le journal note le montant à rendre.
-- **Fin de session** : écrit le bilan dans le journal (encaissé, gagné, à rendre, plus une ligne par client à qui il reste des combats, avec son montant à rendre), puis vide la liste des clients, l'historique d'annulation et les totaux de séance. *(Choix du concepteur)* Le prix d'un combat est gardé pour la séance suivante.
+- **Fin de session** : écrit le bilan dans le journal (encaissé, gagné, à rendre, plus une ligne par client à qui il reste des combats, avec son montant à rendre), puis vide la liste des clients, l'historique d'annulation et les totaux de séance. _(Choix du concepteur)_ Le prix d'un combat est gardé pour la séance suivante.
 - Un client à 0 combat reste affiché, grisé, avec la mention « terminé », jusqu'à ce qu'on le retire.
 
 ### Onglet « PL » (fenêtre principale)
@@ -63,17 +63,17 @@ Ajouté entre « Bandeau » et « Apparence ». De haut en bas :
 
 Chaque entrée comporte un horodatage, un **titre coloré selon son type**, un détail éventuel sur la même ligne, puis **une sous-ligne par client** (toujours sur une nouvelle ligne, avec une puce).
 
-| Type | Titre | Sous-lignes |
-|---|---|---|
-| nouveau client | Nouveau client | « Nom : N combats à P k [(prix perso)] (total) » |
-| paiement (+1, +5, ré-ajout) | Paiement | « Nom : +N combats à P k (total), reste R combats » |
-| fin de combat | Fin de combat — reste : | une par client : « Nom : R combats » |
-| annulation | Combat annulé — reste : | idem |
-| prix global | Prix d'un combat A → B | clients qui suivent le défaut, s'il y en a |
-| prix unitaire | Prix unitaire — Nom : A → B | — |
-| correction | Correction | « Nom : −1 combat, reste R » |
-| client retiré | Client retiré | « Nom [: R combats non faits, X à rendre] » |
-| fin de session | Fin de session — encaissé, gagné, à rendre | une par client restant avec son montant à rendre |
+| Type                        | Titre                                      | Sous-lignes                                         |
+| --------------------------- | ------------------------------------------ | --------------------------------------------------- |
+| nouveau client              | Nouveau client                             | « Nom : N combats à P k [(prix perso)] (total) »    |
+| paiement (+1, +5, ré-ajout) | Paiement                                   | « Nom : +N combats à P k (total), reste R combats » |
+| fin de combat               | Fin de combat — reste :                    | une par client : « Nom : R combats »                |
+| annulation                  | Combat annulé — reste :                    | idem                                                |
+| prix global                 | Prix d'un combat A → B                     | clients qui suivent le défaut, s'il y en a          |
+| prix unitaire               | Prix unitaire — Nom : A → B                | —                                                   |
+| correction                  | Correction                                 | « Nom : −1 combat, reste R »                        |
+| client retiré               | Client retiré                              | « Nom [: R combats non faits, X à rendre] »         |
+| fin de session              | Fin de session — encaissé, gagné, à rendre | une par client restant avec son montant à rendre    |
 
 Les couleurs des titres sont fixes (vert, bleu, orange, gris, violet, jaune, rouge, turquoise), en une version jour et une version nuit, lisibles avec les 7 palettes. Accords au singulier et au pluriel (« 1 combat », « 2 combats »). Montants en kamas avec séparateur de milliers français, suffixe « k ».
 

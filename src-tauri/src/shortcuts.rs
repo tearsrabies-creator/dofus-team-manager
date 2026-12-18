@@ -30,6 +30,8 @@ pub enum Action {
     Character(String),
     /// Couper ou réactiver les autres raccourcis.
     TogglePause,
+    /// « Combat terminé » de la séance de PL.
+    PlFight,
 }
 
 /// Quels raccourcis doivent être actifs en ce moment.
@@ -133,6 +135,11 @@ fn build_bindings(shortcuts: &Shortcuts, mode: Mode) -> (Vec<Binding>, Vec<Strin
             Action::Cycle(Direction::Previous),
             "Fenêtre précédente".into(),
         ));
+        requests.push((
+            shortcuts.pl_fight.clone(),
+            Action::PlFight,
+            "Combat terminé".into(),
+        ));
         // Parcourir un dictionnaire donne des paires (clé, valeur).
         for (character, text) in &shortcuts.characters {
             requests.push((
@@ -215,6 +222,22 @@ mod tests {
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(bindings.len(), 1);
         assert!(matches!(bindings[0].action, Action::TogglePause));
+    }
+
+    #[test]
+    fn pl_fight_only_in_all_mode() {
+        let shortcuts = Shortcuts {
+            pl_fight: "Control+Alt+KeyF".into(),
+            next: String::new(),
+            previous: String::new(),
+            ..Default::default()
+        };
+        let (bindings, errors) = build_bindings(&shortcuts, Mode::All);
+        assert_eq!(errors, Vec::<String>::new());
+        assert_eq!(bindings.len(), 1);
+        assert!(matches!(bindings[0].action, Action::PlFight));
+        let (bindings, _) = build_bindings(&shortcuts, Mode::ToggleOnly);
+        assert!(bindings.is_empty());
     }
 
     #[test]

@@ -178,6 +178,12 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
             toggle_pause(app);
             return;
         }
+        Action::PlFight => {
+            if let Err(error) = pl_apply(app, PlAction::Fight) {
+                crash_log::write(&format!("Combat terminé (raccourci) : {error}"));
+            }
+            return;
+        }
         Action::Cycle(direction) => {
             let all = collect_game_windows(&state);
             // La liste de navigation : seulement les fenêtres cochées, dans l'ordre.

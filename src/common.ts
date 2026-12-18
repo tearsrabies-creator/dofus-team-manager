@@ -124,6 +124,8 @@ export interface Shortcuts {
   toggle: string;
   // Un objet utilisé comme dictionnaire : nom du personnage → raccourci.
   characters: Record<string, string>;
+  // « Combat terminé » d'une séance de PL (vide : pas de raccourci).
+  plFight: string;
 }
 
 export interface Config {

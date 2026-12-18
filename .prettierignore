@@ -7,3 +7,4 @@ src-tauri/gen/
 src-tauri/icons/
 public/
 package-lock.json
+.superpowers
