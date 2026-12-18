@@ -1,0 +1,75 @@
+<!doctype html>
+<!--
+  Le bandeau PL : une petite fenêtre sans bordure, toujours au-dessus des
+  autres, avec les clients de la séance de PL. Sa logique est dans
+  src/pl-pip.ts. Comme le bandeau des comptes, elle est « non activable » : un
+  clic agit sans retirer le focus au jeu (sauf pendant la saisie d'un client).
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dofus Team Manager — bandeau PL</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/pl-pip.ts" defer></script>
+  </head>
+
+  <body>
+    <div id="root" class="pip pl-pip horizontal" data-tauri-drag-region="deep">
+      <span
+        id="grip"
+        class="grip"
+        title="Déplacer le bandeau PL. Étirer ses bords pour plus de colonnes ou de rangées ; double-clic : revenir à une seule"
+        >⠿</span
+      >
+      <div id="clients" class="pip-grid"></div>
+      <div id="tools" class="pip-tools pip-grid">
+        <button id="fight-button" type="button" title="Combat terminé" aria-label="Combat terminé">
+          ⚔✓
+        </button>
+        <button
+          id="undo-button"
+          class="small"
+          type="button"
+          title="Annuler le dernier combat terminé"
+          aria-label="Annuler le dernier combat terminé"
+        >
+          ↶
+        </button>
+        <button
+          id="add-button"
+          class="small"
+          type="button"
+          title="Ajouter un client"
+          aria-label="Ajouter un client"
+        >
+          + client
+        </button>
+        <button id="orientation-button" class="small" type="button">⇅</button>
+        <button
+          id="restore-button"
+          class="small"
+          type="button"
+          title="Afficher l'application"
+          aria-label="Afficher l'application"
+        >
+          ⤢
+        </button>
+        <span id="earned" class="pl-earned"></span>
+      </div>
+      <!-- La saisie d'un nouveau client, à la place des boutons. -->
+      <form id="add-form" class="pl-pip-add" hidden>
+        <input id="add-name" type="text" placeholder="Nom" aria-label="Nom du client" required />
+        <input
+          id="add-count"
+          type="number"
+          min="1"
+          value="5"
+          aria-label="Combats payés"
+          title="Combats payés"
+        />
+        <button class="small" type="submit" title="Ajouter (Entrée)" aria-label="Ajouter">↵</button>
+      </form>
+    </div>
+  </body>
+</html>

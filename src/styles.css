@@ -1258,3 +1258,73 @@ button.link:hover {
 .kind-endSession .title {
   color: var(--kind-endSession);
 }
+
+/* --- Bandeau PL --- */
+
+/* La case d'un client : nom, reste, +1, +5, ✕. */
+.pl-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 3px 1px 6px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.pl-cell .pl-name {
+  flex: 1;
+  min-width: 4em;
+}
+
+.pl-cell.done {
+  opacity: 0.55;
+}
+
+/* Le ✕ attend son second clic. */
+.pl-cell.confirming {
+  border-color: var(--error);
+}
+
+.pl-cell.confirming [data-action="remove"] {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.pl-pip #fight-button {
+  padding: 1px 8px;
+}
+
+.pl-earned {
+  align-self: center;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.pl-pip-add {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.pl-pip-add[hidden],
+.pl-pip .pip-tools[hidden] {
+  display: none;
+}
+
+.pl-pip-add input {
+  padding: 1px 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+#add-name {
+  width: 9em;
+}
+
+#add-count {
+  width: 3.5em;
+}

@@ -125,7 +125,10 @@ async function start(): Promise<void> {
   document.getElementById("grip")!.addEventListener("mousedown", (event) => {
     if (event.detail === 2) fireAndForget(pipWindow.resetLines());
   });
-  document.getElementById("restore-button")!.addEventListener("click", handler(restoreMain));
+  document.getElementById("restore-button")!.addEventListener(
+    "click",
+    handler(() => restoreMain()),
+  );
   pauseButton.addEventListener("click", () => fireAndForget(invoke("toggle_pause")));
   inviteButton.addEventListener("click", handler(onCopyInvites));
   reorderButton.addEventListener("click", handler(onReorderTaskbar));

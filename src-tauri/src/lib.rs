@@ -70,6 +70,9 @@ pub struct AppState {
     pub(crate) pl_path: PathBuf,
     /// Le journal des séances de PL, à côté de `crash.log`.
     pub(crate) pl_log_path: PathBuf,
+    /// Pendant la saisie d'un client dans le bandeau PL : la fenêtre à qui
+    /// rendre le focus ensuite (voir la commande `pl_input`).
+    pub(crate) pl_input_return: Mutex<Option<isize>>,
 }
 
 /// Verrouille un `Mutex` et rend la donnée protégée.
@@ -319,6 +322,7 @@ pub fn run() {
                 pl: Mutex::new(pl_store::load(&pl_path)),
                 pl_path,
                 pl_log_path,
+                pl_input_return: Mutex::new(None),
             });
             app.manage(updater::PendingUpdate::default());
             // Le thread qui écoute le clavier (voir input.rs).
@@ -371,7 +375,8 @@ pub fn run() {
             commands::install_update,
             commands::pl_state,
             commands::pl_apply,
-            commands::open_pl_log_folder
+            commands::open_pl_log_folder,
+            commands::pl_input
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'application");

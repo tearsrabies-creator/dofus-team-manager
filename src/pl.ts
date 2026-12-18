@@ -157,3 +157,48 @@ export function renderEntry(entry: PlEntry): HTMLElement {
   }
   return item;
 }
+
+// ---------------------------------------------------------------------------
+// Bandeau PL
+// ---------------------------------------------------------------------------
+
+/**
+ * La case d'un client dans le bandeau PL (et dans son aperçu) : nom, reste,
+ * +1, +5, ✕. Les boutons portent leur action (`data-action`) et la case le
+ * nom du client (`data-client`) : le bandeau écoute les clics une seule fois
+ * pour toutes les cases. `interactive = false` (l'aperçu) : boutons hors de
+ * portée du clavier.
+ */
+export function renderClientCell(client: PlClient, interactive: boolean): HTMLElement {
+  const left = remaining(client);
+  const cell = document.createElement("span");
+  cell.className = "pl-cell";
+  cell.classList.toggle("done", left === 0);
+  cell.dataset.client = client.name;
+
+  const name = document.createElement("span");
+  name.className = "pl-name";
+  name.textContent = client.name;
+  const count = document.createElement("span");
+  count.className = "pl-count";
+  count.textContent = String(left);
+  cell.append(name, count);
+
+  const buttons: [string, string, string][] = [
+    ["buy1", "+1", `${client.name} paie 1 combat de plus`],
+    ["buy5", "+5", `${client.name} paie 5 combats de plus`],
+    ["remove", "✕", `Retirer ${client.name}`],
+  ];
+  for (const [action, text, label] of buttons) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "small";
+    button.dataset.action = action;
+    button.textContent = text;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    if (!interactive) button.tabIndex = -1;
+    cell.append(button);
+  }
+  return cell;
+}

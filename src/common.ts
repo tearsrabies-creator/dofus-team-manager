@@ -428,18 +428,22 @@ export async function moveBackOnScreen() {
   }
 }
 
-/** Les deux fenêtres, retrouvées par leur nom (« label » dans tauri.conf.json). */
+/** Les fenêtres, retrouvées par leur nom (« label » dans tauri.conf.json). */
 export const mainWindow = () => Window.getByLabel("main");
 export const pipWindow = () => Window.getByLabel("pip");
 
-/** Fait revenir la fenêtre principale au premier plan et cache le bandeau. */
-export async function restoreMain() {
+/**
+ * Fait revenir la fenêtre principale au premier plan et cache le bandeau des
+ * comptes. Le bandeau PL, lui, reste affiché (`hidePip: false`) : il ne se
+ * cache qu'en décochant « PL actif ».
+ */
+export async function restoreMain({ hidePip = true } = {}) {
   const main = await mainWindow();
   // `?.` : n'appelle la méthode que si la fenêtre existe (sinon ne fait rien).
   await main?.unminimize();
   await main?.show();
   await main?.setFocus();
-  await (await pipWindow())?.hide();
+  if (hidePip) await (await pipWindow())?.hide();
 }
 
 /**

@@ -188,3 +188,26 @@ pub fn open_pl_log_folder(state: State<AppState>) -> Result<(), String> {
     });
     Ok(())
 }
+
+/// Le bandeau PL ne prend jamais le focus (le jeu le garde), sauf le temps de
+/// taper le nom d'un nouveau client. `begin` : il devient activable et prend
+/// le focus, en retenant la fenêtre qui l'avait. Sinon : il redevient non
+/// activable et rend le focus à cette fenêtre (Dofus, en général).
+#[tauri::command]
+pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(), String> {
+    let window = app
+        .get_webview_window("pl-pip")
+        .ok_or("Bandeau PL introuvable.")?;
+    if begin {
+        *crate::lock(&state.pl_input_return) = Some(game_windows::foreground());
+        window.set_focusable(true).map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+    } else {
+        window.set_focusable(false).map_err(|e| e.to_string())?;
+        let previous = crate::lock(&state.pl_input_return).take();
+        if let Some(id) = previous {
+            let _ = game_windows::activate(id);
+        }
+    }
+    Ok(())
+}

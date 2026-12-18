@@ -36,6 +36,22 @@
         "resizable": true,
         "maximizable": false,
         "minimizable": false
+      },
+      {
+        "label": "pl-pip",
+        "create": false,
+        "url": "pl-pip.html",
+        "title": "Dofus Team Manager — bandeau PL",
+        "width": 240,
+        "height": 40,
+        "visible": false,
+        "focusable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "maximizable": false,
+        "minimizable": false
       }
     ],
     "security": {
