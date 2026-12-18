@@ -195,7 +195,8 @@ pub fn open_pl_log_folder(state: State<AppState>) -> Result<(), String> {
 /// Le bandeau PL ne prend jamais le focus (le jeu le garde), sauf le temps de
 /// taper le nom d'un nouveau client. `begin` : il devient activable et prend
 /// le focus, en retenant la fenêtre qui l'avait. Sinon : il redevient non
-/// activable et rend le focus à cette fenêtre (Dofus, en général).
+/// activable et rend le focus à cette fenêtre (Dofus, en général), sauf si
+/// l'utilisateur a cliqué dans une autre fenêtre (voir `focus_to_restore`).
 #[tauri::command]
 pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(), String> {
     let window = app
@@ -208,7 +209,8 @@ pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(
     } else {
         window.set_focusable(false).map_err(|e| e.to_string())?;
         let previous = crate::lock(&state.pl_input_return).take();
-        if let Some(id) = previous {
+        let bandeau = window.hwnd().map_or(0, |hwnd| hwnd.0 as isize);
+        if let Some(id) = focus_to_restore(game_windows::foreground(), bandeau, previous) {
             let _ = game_windows::activate(id);
         }
     }
@@ -220,6 +222,18 @@ pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(
 /// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
 /// ce que Rust ferait de lui-même si le chemin contient une espace (nom
 /// d'utilisateur Windows « Jean Dupont »...).
+/// À la fin d'une saisie dans le bandeau PL : la fenêtre à qui rendre le
+/// focus. Si le bandeau l'a encore (Entrée, Échap), c'est la fenêtre d'avant
+/// (Dofus, en général). Si l'utilisateur a cliqué ailleurs, Windows a déjà
+/// donné le focus à la fenêtre cliquée : on la laisse.
+fn focus_to_restore(foreground: isize, bandeau: isize, previous: Option<isize>) -> Option<isize> {
+    if foreground == bandeau {
+        previous
+    } else {
+        None
+    }
+}
+
 fn explorer_select_arg(path: &std::path::Path) -> String {
     format!("/select,\"{}\"", path.display())
 }
@@ -227,6 +241,24 @@ fn explorer_select_arg(path: &std::path::Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn focus_goes_back_after_enter_or_escape() {
+        // Le bandeau a encore le focus : on le rend à la fenêtre d'avant.
+        assert_eq!(focus_to_restore(10, 10, Some(42)), Some(42));
+    }
+
+    #[test]
+    fn focus_stays_where_the_user_clicked() {
+        // Clic dans une autre fenêtre (Discord...) : Windows lui a déjà donné
+        // le focus, on n'y touche pas.
+        assert_eq!(focus_to_restore(77, 10, Some(42)), None);
+    }
+
+    #[test]
+    fn nothing_to_restore_without_previous_window() {
+        assert_eq!(focus_to_restore(10, 10, None), None);
+    }
 
     #[test]
     fn select_argument_quotes_paths_with_spaces() {

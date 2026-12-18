@@ -266,9 +266,24 @@ impl Session {
         if count == 0 {
             return Err("Le nombre de combats doit être d'au moins 1.".into());
         }
-        // Déjà client : c'est un nouveau paiement.
+        // Déjà client : c'est un nouveau paiement, au prix tapé s'il y en a un
+        // (qui devient son prix unitaire ; vide : il garde le sien).
         if let Ok(index) = self.find(name) {
-            return self.buy(index, count);
+            let old = self.unit_price(&self.clients[index]);
+            if price.is_some() {
+                self.clients[index].custom_price = self.custom(price);
+            }
+            let new = self.unit_price(&self.clients[index]);
+            let mut draft = self.buy(index, count)?;
+            if new != old {
+                draft.detail = format!(
+                    "— prix unitaire de {} : {} → {}",
+                    self.clients[index].name,
+                    kamas(old),
+                    kamas(new)
+                );
+            }
+            return Ok(draft);
         }
         let custom_price = self.custom(price);
         let unit = custom_price.unwrap_or(self.price);
@@ -676,6 +691,70 @@ mod tests {
         assert_eq!(s.clients.len(), 1);
         assert_eq!(s.clients[0].name, "Bidule");
         assert_eq!(s.clients[0].lots.len(), 2);
+    }
+
+    #[test]
+    fn readding_with_a_price_applies_it() {
+        let mut s = Session::default();
+        add(&mut s, "Bidule", 1);
+        let entry = run(
+            &mut s,
+            PlAction::AddClient {
+                name: "bidule".into(),
+                count: 2,
+                price: Some(8_000),
+            },
+        )
+        .expect("entrée");
+        let c = client(&s, "Bidule");
+        assert_eq!(c.custom_price, Some(8_000));
+        assert_eq!(c.lots[1].price, 8_000);
+        assert_eq!(s.collected, 10_000 + 2 * 8_000);
+        assert_eq!(entry.kind, EntryKind::Payment);
+        assert_eq!(
+            entry.detail,
+            "— prix unitaire de Bidule : 10\u{202F}000 k → 8\u{202F}000 k"
+        );
+    }
+
+    #[test]
+    fn readding_without_price_keeps_custom_price() {
+        let mut s = Session::default();
+        run(
+            &mut s,
+            PlAction::AddClient {
+                name: "A".into(),
+                count: 1,
+                price: Some(8_000),
+            },
+        );
+        let entry = add(&mut s, "A", 1).expect("entrée");
+        assert_eq!(client(&s, "A").custom_price, Some(8_000));
+        assert_eq!(client(&s, "A").lots[1].price, 8_000);
+        assert_eq!(entry.detail, "");
+    }
+
+    #[test]
+    fn readding_with_global_price_returns_to_default() {
+        let mut s = Session::default();
+        run(
+            &mut s,
+            PlAction::AddClient {
+                name: "A".into(),
+                count: 1,
+                price: Some(8_000),
+            },
+        );
+        run(
+            &mut s,
+            PlAction::AddClient {
+                name: "A".into(),
+                count: 1,
+                price: Some(10_000),
+            },
+        );
+        assert_eq!(client(&s, "A").custom_price, None);
+        assert_eq!(client(&s, "A").lots[1].price, 10_000);
     }
 
     #[test]
