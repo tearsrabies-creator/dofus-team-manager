@@ -30,6 +30,9 @@ mod foreground;
 mod game_windows;
 mod input;
 mod navigation;
+// Utilisé par les commandes à partir de la tâche 2 du plan PL.
+#[allow(dead_code)]
+mod pl;
 mod shortcuts;
 mod tray;
 mod updater;
