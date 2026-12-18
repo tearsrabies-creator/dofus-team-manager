@@ -29,30 +29,49 @@ export type PipParts = { root: HTMLElement; characters: HTMLElement; tools: HTML
 // Préférences
 // ---------------------------------------------------------------------------
 
-export function readOrientation(): Orientation {
-  return readPref("pip-orientation") === "vertical" ? "vertical" : "horizontal";
+/**
+ * Les deux bandeaux : celui des comptes (`team`, le bandeau d'origine) et
+ * celui des séances de PL (`pl`). Chacun a ses propres préférences.
+ */
+export type PipKind = "team" | "pl";
+
+type PipPrefName = "orientation" | "position" | `lines-${Orientation}`;
+
+/**
+ * Le nom d'une préférence d'un bandeau. Le bandeau des comptes garde les
+ * noms d'origine (« pip-orientation »...) pour que personne ne perde sa
+ * disposition ; ceux du bandeau PL commencent par « pl- ».
+ */
+export function pipPrefKey(kind: PipKind, name: PipPrefName): string {
+  return `${kind === "pl" ? "pl-" : ""}pip-${name}`;
 }
 
-export function writeOrientation(orientation: Orientation): void {
-  writePref("pip-orientation", orientation);
+export function readOrientation(kind: PipKind): Orientation {
+  return readPref(pipPrefKey(kind, "orientation")) === "vertical" ? "vertical" : "horizontal";
+}
+
+export function writeOrientation(kind: PipKind, orientation: Orientation): void {
+  writePref(pipPrefKey(kind, "orientation"), orientation);
 }
 
 /** Le nombre de lignes choisi pour une orientation (1 par défaut). */
-export function readLines(orientation: Orientation): number {
-  const lines = Number(readPref(`pip-lines-${orientation}`));
+export function readLines(kind: PipKind, orientation: Orientation): number {
+  const lines = Number(readPref(pipPrefKey(kind, `lines-${orientation}`)));
   return Number.isInteger(lines) && lines >= 1 ? lines : 1;
 }
 
-export function saveLines(orientation: Orientation, lines: number): void {
-  writePref(`pip-lines-${orientation}`, String(lines));
+export function saveLines(kind: PipKind, orientation: Orientation, lines: number): void {
+  writePref(pipPrefKey(kind, `lines-${orientation}`), String(lines));
 }
 
 /**
  * Vrai si une préférence modifiée (clé reçue avec l'événement `storage`)
- * concerne la disposition du bandeau. `null` : tout a été effacé.
+ * concerne la disposition du bandeau `kind`. `null` : tout a été effacé.
  */
-export function isPipPref(key: string | null): boolean {
-  return key === null || key === "pip-orientation" || key.startsWith("pip-lines-");
+export function isPipPref(kind: PipKind, key: string | null): boolean {
+  if (key === null) return true;
+  const linesPrefix = pipPrefKey(kind, "lines-vertical").replace(/vertical$/, "");
+  return key === pipPrefKey(kind, "orientation") || key.startsWith(linesPrefix);
 }
 
 // ---------------------------------------------------------------------------

@@ -536,8 +536,8 @@ let resizing: { x: number; y: number; size: Size } | null = null;
 /** Redessine l'aperçu du bandeau et les réglages, d'après les préférences. */
 function renderPipPreview(): void {
   if (el("tab-pip").hidden) return;
-  const orientation = readOrientation();
-  const lines = readLines(orientation);
+  const orientation = readOrientation("team");
+  const lines = readLines("team", orientation);
   const { root } = previewParts;
 
   // Le même contenu et la même disposition que le vrai bandeau.
@@ -570,11 +570,11 @@ function renderPipPreview(): void {
   el("pip-vertical").setAttribute("aria-pressed", String(orientation === "vertical"));
   el("pip-lines").textContent = linesLabel(orientation, lines);
   (el("pip-reset-size") as HTMLButtonElement).disabled =
-    readLines("horizontal") === 1 && readLines("vertical") === 1;
+    readLines("team", "horizontal") === 1 && readLines("team", "vertical") === 1;
 }
 
 function setPipOrientation(orientation: Orientation): void {
-  writeOrientation(orientation);
+  writeOrientation("team", orientation);
   renderPipPreview();
 }
 
@@ -605,7 +605,7 @@ function enablePreviewResize(handle: HTMLElement): void {
   let pending: PointerEvent | null = null;
   const applyResize = () => {
     if (!resizing || pending === null) return;
-    const orientation = readOrientation();
+    const orientation = readOrientation("team");
     const vertical = orientation === "vertical";
     const { x, y, size } = resizing;
     // Les mouvements de la souris sont divisés par la réduction de l'aperçu :
@@ -620,8 +620,8 @@ function enablePreviewResize(handle: HTMLElement): void {
     ghost.style.width = `${target.width * previewScale}px`;
     ghost.style.height = `${target.height * previewScale}px`;
     const lines = linesForSize(previewParts, orientation, target);
-    if (lines !== readLines(orientation)) {
-      saveLines(orientation, lines);
+    if (lines !== readLines("team", orientation)) {
+      saveLines("team", orientation, lines);
       renderPipPreview();
     }
   };
@@ -645,8 +645,8 @@ function enablePreviewResize(handle: HTMLElement): void {
 
 /** Bouton « Tailles par défaut » : une seule ligne, dans les deux orientations. */
 function resetPipSizes(): void {
-  saveLines("horizontal", 1);
-  saveLines("vertical", 1);
+  saveLines("team", "horizontal", 1);
+  saveLines("team", "vertical", 1);
   renderPipPreview();
 }
 
@@ -663,7 +663,7 @@ function bindPipSettings(): void {
   // Le bandeau a été étiré, tourné... (l'événement `storage` ne vient que des
   // autres fenêtres, jamais de nos propres écritures).
   window.addEventListener("storage", (event) => {
-    if (isPipPref(event.key) && !resizing) renderPipPreview();
+    if (isPipPref("team", event.key) && !resizing) renderPipPreview();
   });
 }
 

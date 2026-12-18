@@ -5,6 +5,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { currentMonitor, getCurrentWindow, Window } from "@tauri-apps/api/window";
+// Import croisé avec pip-layout.ts, sans risque : seules des fonctions sont
+// utilisées, et jamais pendant le chargement des modules.
+import { pipPrefKey, type PipKind } from "./pip-layout";
 import { fitWithin, keepInside, resizeWindow, Size, toCss, toPhysical } from "./sizing";
 
 // ---------------------------------------------------------------------------
@@ -440,12 +443,14 @@ export async function restoreMain() {
 }
 
 /**
- * Place le bandeau là où l'utilisateur l'avait laissé, ou par défaut dans le
- * coin en haut à droite de l'écran. Appelée par le bandeau lui-même.
+ * Place un bandeau là où l'utilisateur l'avait laissé, ou par défaut dans le
+ * coin en haut à droite de l'écran (le bandeau PL un peu plus bas, pour ne
+ * pas cacher celui des comptes). Appelée par le bandeau lui-même.
  */
-export async function placePip(): Promise<void> {
+export async function placePip(kind: PipKind): Promise<void> {
   const pip = getCurrentWindow();
-  const saved = savedPipPosition();
+  const key = pipPrefKey(kind, "position");
+  const saved = savedPipPosition(key);
   if (saved) {
     await pip.setPosition(new PhysicalPosition(saved.x, saved.y));
   } else {
@@ -454,17 +459,18 @@ export async function placePip(): Promise<void> {
       // Ici on travaille en pixels « physiques » (les vrais pixels de l'écran).
       const size = await pip.outerSize();
       const margin = Math.round(16 * monitor.scaleFactor);
+      const below = kind === "pl" ? Math.round(60 * monitor.scaleFactor) : 0;
       await pip.setPosition(
         new PhysicalPosition(
           monitor.position.x + monitor.size.width - size.width - margin,
-          monitor.position.y + margin,
+          monitor.position.y + margin + below,
         ),
       );
     }
   }
   // Retient la position à chaque déplacement.
   await pip.onMoved(({ payload }) =>
-    writePref("pip-position", JSON.stringify({ x: payload.x, y: payload.y })),
+    writePref(key, JSON.stringify({ x: payload.x, y: payload.y })),
   );
 }
 
@@ -473,9 +479,9 @@ export async function placePip(): Promise<void> {
  * Le texte enregistré est vérifié : s'il est abîmé, on l'ignore au lieu de
  * planter (`JSON.parse` rend une valeur de type inconnu, `unknown`).
  */
-function savedPipPosition(): { x: number; y: number } | null {
+function savedPipPosition(key: string): { x: number; y: number } | null {
   try {
-    const value: unknown = JSON.parse(readPref("pip-position") ?? "null");
+    const value: unknown = JSON.parse(readPref(key) ?? "null");
     if (
       typeof value === "object" &&
       value !== null &&
