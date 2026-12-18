@@ -122,6 +122,24 @@ export function combats(n: number): string {
   return `${n} combat${n > 1 ? "s" : ""}`;
 }
 
+/**
+ * Le nom du raccourci « combat terminé » dans les messages de Rust
+ * (shortcuts.rs) : chaque problème de raccourci commence par
+ * « nom de l'action : ».
+ */
+const PL_FIGHT_ERROR_PREFIX = "Combat terminé : ";
+
+/**
+ * Sépare les problèmes du raccourci « combat terminé », affichés dans
+ * l'onglet PL, des autres, affichés dans l'onglet Équipe.
+ */
+export function splitShortcutErrors(errors: string[]): { team: string[]; pl: string[] } {
+  return {
+    team: errors.filter((text) => !text.startsWith(PL_FIGHT_ERROR_PREFIX)),
+    pl: errors.filter((text) => text.startsWith(PL_FIGHT_ERROR_PREFIX)),
+  };
+}
+
 /** Vrai s'il reste au moins un combat à faire. */
 export function canFight(session: PlSession): boolean {
   return session.clients.some((c) => remaining(c) > 0);

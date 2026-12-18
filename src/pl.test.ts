@@ -3,7 +3,17 @@
 // exactement les mêmes montants.
 
 import { describe, expect, it } from "vitest";
-import { combats, kamas, lastEntryKey, owed, PlClient, PlEntry, remaining, unitPrice } from "./pl";
+import {
+  combats,
+  kamas,
+  lastEntryKey,
+  owed,
+  PlClient,
+  PlEntry,
+  remaining,
+  splitShortcutErrors,
+  unitPrice,
+} from "./pl";
 
 const client = (lots: [number, number][], customPrice: number | null = null): PlClient => ({
   name: "A",
@@ -65,5 +75,25 @@ describe("lastEntryKey", () => {
   it("reste la même sans nouvelle entrée", () => {
     const journal = [entry("a"), entry("b")];
     expect(lastEntryKey([...journal])).toBe(lastEntryKey(journal));
+  });
+});
+
+describe("splitShortcutErrors", () => {
+  it("met à part les erreurs du raccourci « combat terminé »", () => {
+    const errors = [
+      "Fenêtre suivante : cette combinaison est déjà utilisée par une autre action.",
+      "Combat terminé : cette combinaison est déjà utilisée par une autre action.",
+      "Combat terminé : le côté (gauche / droite) est ignoré tant que l'option avancée n'est pas cochée.",
+      "Impossible d'enregistrer la configuration : disque plein",
+    ];
+    expect(splitShortcutErrors(errors)).toEqual({
+      team: [errors[0], errors[3]],
+      pl: [errors[1], errors[2]],
+    });
+  });
+
+  it("ne confond pas un personnage dont le nom commence pareil", () => {
+    const errors = ["Combat terminéBis : touche inconnue"];
+    expect(splitShortcutErrors(errors)).toEqual({ team: errors, pl: [] });
   });
 });

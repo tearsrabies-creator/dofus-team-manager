@@ -53,7 +53,7 @@ import {
   writeOrientation,
   type PipKind,
 } from "./pip-layout";
-import { kamas, renderClientCell } from "./pl";
+import { kamas, renderClientCell, splitShortcutErrors } from "./pl";
 import { plSession, startPlTab } from "./pl-tab";
 import { loadKeyboardLayout, ShortcutFieldContext, shortcutField } from "./shortcut-field";
 
@@ -336,14 +336,21 @@ function shortcutRow(
   return [wrapper, clear];
 }
 
+/**
+ * Affiche les problèmes signalés par Rust : ceux du raccourci « combat
+ * terminé » sous son champ, dans l'onglet PL ; les autres dans l'onglet
+ * Équipe.
+ */
 function showErrors(errors: string[]): void {
-  el("errors").replaceChildren(
-    ...errors.map((text) => {
+  const { team, pl } = splitShortcutErrors(errors);
+  const items = (texts: string[]) =>
+    texts.map((text) => {
       const item = document.createElement("li");
       item.textContent = text;
       return item;
-    }),
-  );
+    });
+  el("errors").replaceChildren(...items(team));
+  el("pl-errors").replaceChildren(...items(pl));
 }
 
 // ---------------------------------------------------------------------------
