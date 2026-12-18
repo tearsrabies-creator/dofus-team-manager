@@ -37,7 +37,9 @@ describe("renderClientCell", () => {
 describe("journal de l'onglet PL", () => {
   it("se fait défiler à la souris au lieu de déplacer la fenêtre", async () => {
     const { readFileSync } = await import("node:fs");
-    const page = new DOMParser().parseFromString(readFileSync("index.html", "utf-8"), "text/html");
+    // Sans les <link> : happy-dom ne charge pas les feuilles de style et le signale.
+    const html = readFileSync("index.html", "utf-8").replace(/<link\b[^>]*>/g, "");
+    const page = new DOMParser().parseFromString(html, "text/html");
     const journal = page.getElementById("pl-journal");
     expect(journal?.getAttribute("data-tauri-drag-region")).toBe("false");
   });
