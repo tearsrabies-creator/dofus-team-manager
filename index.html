@@ -91,6 +91,9 @@
         <button id="tab-pip-button" class="tab" type="button" role="tab" aria-controls="tab-pip">
           Bandeau
         </button>
+        <button id="tab-pl-button" class="tab" type="button" role="tab" aria-controls="tab-pl">
+          PL
+        </button>
         <button id="tab-look-button" class="tab" type="button" role="tab" aria-controls="tab-look">
           Apparence
         </button>
@@ -263,6 +266,111 @@
             <input id="pip-on-minimize" type="checkbox" />
             Afficher le bandeau quand l'application est masquée
           </label>
+        </section>
+      </div>
+
+      <!-- Onglet « PL » : les séances de PL (clients, combats, argent, journal).
+           Sa logique est dans pl-tab.ts ; les règles sont côté Rust (pl.rs). -->
+      <div id="tab-pl" class="tab-panel" role="tabpanel" aria-labelledby="tab-pl-button" hidden>
+        <label class="option">
+          <input id="pl-active" type="checkbox" />
+          PL actif (affiche le bandeau PL)
+        </label>
+
+        <section>
+          <h2>Séance</h2>
+          <label class="pl-price">
+            Prix d'un combat
+            <input id="pl-price" type="number" min="0" step="1000" inputmode="numeric" />
+            kamas
+          </label>
+          <div class="pl-money">
+            <div><b id="pl-collected"></b><span>encaissé</span></div>
+            <div><b id="pl-earned"></b><span>gagné (combats faits)</span></div>
+            <div><b id="pl-owed"></b><span>à rendre si fin</span></div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Clients</h2>
+          <p class="help">
+            Chaque client suit le prix d'un combat (en gris), sauf si vous lui donnez un prix perso.
+            Les combats déjà payés gardent toujours le prix auquel ils ont été payés. − retire un
+            combat payé par erreur ; ✕ retire le client (en lui rendant ce qui n'a pas été fait).
+          </p>
+          <div id="pl-clients" class="pl-clients"></div>
+          <form id="pl-add" class="pl-add">
+            <input
+              id="pl-new-name"
+              type="text"
+              placeholder="Nom du client"
+              aria-label="Nom du client"
+              required
+            />
+            <input
+              id="pl-new-count"
+              type="number"
+              min="1"
+              value="5"
+              aria-label="Combats payés"
+              title="Combats payés"
+            />
+            <input
+              id="pl-new-price"
+              type="number"
+              min="0"
+              step="1000"
+              aria-label="Prix unitaire de ce client"
+              title="Prix unitaire de ce client (vide : prix d'un combat)"
+            />
+            <button type="submit">+ Ajouter</button>
+          </form>
+        </section>
+
+        <section>
+          <div class="pl-actions">
+            <button id="pl-fight" type="button">⚔ Combat terminé</button>
+            <button
+              id="pl-undo"
+              class="small"
+              type="button"
+              title="Annuler le dernier combat terminé"
+            >
+              ↶ Annuler
+            </button>
+            <span class="pl-spacer"></span>
+            <button
+              id="pl-end"
+              class="small"
+              type="button"
+              title="Écrire le bilan dans le journal, puis vider la liste des clients"
+            >
+              Fin de session
+            </button>
+          </div>
+          <div id="pl-shortcut" class="shortcuts pl-shortcut"></div>
+        </section>
+
+        <section>
+          <h2 class="pl-journal-title">
+            Journal
+            <span class="pl-journal-file"
+              >— aussi écrit dans
+              <button
+                id="pl-open-log"
+                class="link"
+                type="button"
+                title="Ouvrir le dossier du fichier dans l'Explorateur Windows"
+              >
+                pl.log
+              </button></span
+            >
+            <label class="option pl-show-time">
+              <input id="pl-show-time" type="checkbox" />
+              Afficher l'heure
+            </label>
+          </h2>
+          <div id="pl-journal" class="pl-journal" aria-live="polite"></div>
         </section>
       </div>
 

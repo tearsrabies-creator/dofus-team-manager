@@ -975,3 +975,286 @@ button.palette-name {
   color: var(--accent);
   font-weight: 600;
 }
+
+/* --- Onglet PL --- */
+
+/* Les couleurs des titres du journal, une par type d'entrée. Elles ne
+   suivent pas la palette (le vert reste vert), mais ont une version jour et
+   une version nuit, lisibles avec toutes les palettes. */
+:root {
+  --kind-newClient: #2e7d32;
+  --kind-payment: #1565c0;
+  --kind-fight: #c25e00;
+  --kind-undo: #6b655c;
+  --kind-price: #7a4fc4;
+  --kind-clientPrice: #7a4fc4;
+  --kind-correction: #8a6a00;
+  --kind-removed: #b3261e;
+  --kind-endSession: #00796b;
+}
+
+[data-theme="dark"] {
+  --kind-newClient: #7fcf83;
+  --kind-payment: #7ab4f0;
+  --kind-fight: #f0a050;
+  --kind-undo: #b0a898;
+  --kind-price: #b99af0;
+  --kind-clientPrice: #b99af0;
+  --kind-correction: #e6c45a;
+  --kind-removed: #f2867d;
+  --kind-endSession: #5fd0c0;
+}
+
+#tab-pl input[type="number"],
+#tab-pl input[type="text"] {
+  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.pl-price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#pl-price {
+  width: 7em;
+}
+
+/* Encaissé, gagné, à rendre. */
+.pl-money {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  text-align: center;
+}
+
+.pl-money div {
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.pl-money b {
+  display: block;
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pl-money span {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+/* La liste des clients : une grille, chaque ligne la partage (subgrid) pour
+   que les colonnes restent alignées d'une ligne à l'autre. */
+.pl-clients {
+  display: grid;
+  grid-template-columns: minmax(6em, 1fr) auto auto auto auto auto auto auto;
+  gap: 4px 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.pl-clients > .empty {
+  grid-column: 1 / -1;
+}
+
+.pl-client {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.pl-head {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.pl-head span:nth-child(2),
+.pl-head span:nth-child(3) {
+  text-align: right;
+}
+
+.pl-head span:nth-child(5) {
+  text-align: center;
+}
+
+.pl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#tab-pl input.pl-unit {
+  width: 7em;
+  text-align: right;
+}
+
+#tab-pl input.pl-unit.default {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.pl-owed {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pl-count {
+  min-width: 2ch;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Un client sans combat restant : grisé, « terminé ». */
+.pl-client.done {
+  opacity: 0.55;
+}
+
+.pl-client.done .pl-name::after {
+  content: " — terminé";
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.pl-add {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+#pl-new-name {
+  flex: 1;
+  min-width: 8em;
+}
+
+#pl-new-count {
+  width: 4.5em;
+}
+
+#pl-new-price {
+  width: 8em;
+}
+
+.pl-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pl-spacer {
+  flex: 1;
+}
+
+.pl-shortcut {
+  margin-top: 10px;
+}
+
+/* Le titre du journal, avec le lien vers pl.log et la case de l'heure. */
+.pl-journal-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.pl-journal-file {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+button.link {
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline dotted;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+.pl-show-time {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* Environ six lignes de haut ; au-delà, il défile. */
+.pl-journal {
+  width: 0;
+  min-width: 100%;
+  height: calc(6 * 1.45em + 8px);
+  padding: 4px 8px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.pl-journal .entry + .entry {
+  border-top: 1px dashed var(--border);
+}
+
+.pl-journal time {
+  margin-right: 6px;
+  color: var(--text-muted);
+}
+
+.pl-journal.no-time time {
+  display: none;
+}
+
+.entry .title {
+  font-weight: 700;
+}
+
+.entry .sub {
+  padding-left: 2ch;
+}
+
+.entry .sub::before {
+  content: "• ";
+  color: var(--text-muted);
+}
+
+.kind-newClient .title {
+  color: var(--kind-newClient);
+}
+.kind-payment .title {
+  color: var(--kind-payment);
+}
+.kind-fight .title {
+  color: var(--kind-fight);
+}
+.kind-undo .title {
+  color: var(--kind-undo);
+}
+.kind-price .title {
+  color: var(--kind-price);
+}
+.kind-clientPrice .title {
+  color: var(--kind-clientPrice);
+}
+.kind-correction .title {
+  color: var(--kind-correction);
+}
+.kind-removed .title {
+  color: var(--kind-removed);
+}
+.kind-endSession .title {
+  color: var(--kind-endSession);
+}

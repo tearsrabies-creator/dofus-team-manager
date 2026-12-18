@@ -52,6 +52,7 @@ import {
   Size,
   writeOrientation,
 } from "./pip-layout";
+import { startPlTab } from "./pl-tab";
 import { loadKeyboardLayout, ShortcutFieldContext, shortcutField } from "./shortcut-field";
 
 // Toutes les combien de millisecondes on relit la liste des fenêtres
@@ -309,11 +310,28 @@ function renderShortcuts(): void {
   const container = el("shortcuts");
   container.replaceChildren();
   for (const [label, read, write] of rows) {
-    const [field, clear] = shortcutField(label, read, write, shortcutContext);
-    const wrapper = document.createElement("label");
-    wrapper.append(label, field);
-    container.append(wrapper, clear);
+    container.append(...shortcutRow(label, read, write));
   }
+  // Le raccourci « combat terminé » s'affiche dans l'onglet PL.
+  el("pl-shortcut").replaceChildren(
+    ...shortcutRow(
+      "Raccourci « combat terminé »",
+      () => s().plFight,
+      (value) => (s().plFight = value),
+    ),
+  );
+}
+
+/** Un libellé, son champ de raccourci et le bouton qui l'efface. */
+function shortcutRow(
+  label: string,
+  read: () => string,
+  write: (value: string) => void,
+): [HTMLLabelElement, HTMLButtonElement] {
+  const [field, clear] = shortcutField(label, read, write, shortcutContext);
+  const wrapper = document.createElement("label");
+  wrapper.append(label, field);
+  return [wrapper, clear];
 }
 
 function showErrors(errors: string[]): void {
@@ -493,11 +511,11 @@ function watchVisibility(): void {
 // Onglets
 // ---------------------------------------------------------------------------
 
-type Tab = "team" | "pip" | "look";
+type Tab = "team" | "pip" | "pl" | "look";
 
 /** Affiche un onglet (et le retient pour le prochain lancement). */
 function showTab(tab: Tab): void {
-  for (const name of ["team", "pip", "look"] as const) {
+  for (const name of ["team", "pip", "pl", "look"] as const) {
     el(`tab-${name}`).hidden = name !== tab;
     el(`tab-${name}-button`).setAttribute("aria-selected", String(name === tab));
   }
@@ -653,6 +671,7 @@ function resetPipSizes(): void {
 function bindPipSettings(): void {
   el("tab-team-button").addEventListener("click", () => showTab("team"));
   el("tab-pip-button").addEventListener("click", () => showTab("pip"));
+  el("tab-pl-button").addEventListener("click", () => showTab("pl"));
   el("tab-look-button").addEventListener("click", () => showTab("look"));
   el("pip-horizontal").addEventListener("click", () => setPipOrientation("horizontal"));
   el("pip-vertical").addEventListener("click", () => setPipOrientation("vertical"));
@@ -794,7 +813,7 @@ async function start(): Promise<void> {
   applyHelp();
   bindPipSettings();
   const savedTab = readPref("main-tab");
-  showTab(savedTab === "pip" || savedTab === "look" ? savedTab : "team");
+  showTab(savedTab === "pip" || savedTab === "pl" || savedTab === "look" ? savedTab : "team");
   // La fenêtre prend la taille de son contenu, et la suit quand il change.
   fitWindowToContent(el("root"));
 
@@ -813,6 +832,7 @@ async function start(): Promise<void> {
   );
   bindControls();
   watchVisibility();
+  fireAndForget(startPlTab());
   // Le rafraîchissement régulier démarre avant tout appel qui pourrait
   // échouer : si l'un d'eux échoue, la liste se remplira quand même.
   refreshWhileVisible(() => fireAndForget(refresh()), REFRESH_INTERVAL_MS);
