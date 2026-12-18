@@ -51,8 +51,10 @@ import {
   saveLines,
   Size,
   writeOrientation,
+  type PipKind,
 } from "./pip-layout";
-import { startPlTab } from "./pl-tab";
+import { kamas, renderClientCell } from "./pl";
+import { plSession, startPlTab } from "./pl-tab";
 import { loadKeyboardLayout, ShortcutFieldContext, shortcutField } from "./shortcut-field";
 
 // Toutes les combien de millisecondes on relit la liste des fenêtres
@@ -541,6 +543,12 @@ const previewParts: PipParts = {
   characters: el("pip-preview-characters"),
   tools: el("pip-preview-tools"),
 };
+/**
+ * Le bandeau réglé dans l'onglet : celui des comptes ou celui des séances de
+ * PL (sélecteur « Comptes | PL »), retenu pour le prochain lancement.
+ */
+let pickedPip: PipKind = readPref("pip-settings-kind") === "pl" ? "pl" : "team";
+
 /** La réduction appliquée à l'aperçu (1 : taille réelle). */
 let previewScale = 1;
 
@@ -554,13 +562,14 @@ let resizing: { x: number; y: number; size: Size } | null = null;
 /** Redessine l'aperçu du bandeau et les réglages, d'après les préférences. */
 function renderPipPreview(): void {
   if (el("tab-pip").hidden) return;
-  const orientation = readOrientation("team");
-  const lines = readLines("team", orientation);
+  const orientation = readOrientation(pickedPip);
+  const lines = readLines(pickedPip, orientation);
   const { root } = previewParts;
 
   // Le même contenu et la même disposition que le vrai bandeau.
-  renderCharacters(previewParts.characters, windows);
-  el("pip-preview-orientation").textContent = orientation === "vertical" ? "⇆" : "⇅";
+  if (pickedPip === "pl") renderPlPreview();
+  else renderCharacters(previewParts.characters, windows);
+  renderPreviewTools(orientation);
   root.style.transform = "";
   layoutPip(previewParts, orientation, lines);
 
@@ -588,11 +597,65 @@ function renderPipPreview(): void {
   el("pip-vertical").setAttribute("aria-pressed", String(orientation === "vertical"));
   el("pip-lines").textContent = linesLabel(orientation, lines);
   (el("pip-reset-size") as HTMLButtonElement).disabled =
-    readLines("team", "horizontal") === 1 && readLines("team", "vertical") === 1;
+    readLines(pickedPip, "horizontal") === 1 && readLines(pickedPip, "vertical") === 1;
+}
+
+/** Les clients de la séance de PL, dans l'aperçu du bandeau PL. */
+function renderPlPreview(): void {
+  const clients = plSession()?.clients ?? [];
+  if (clients.length === 0) {
+    const empty = document.createElement("span");
+    empty.className = "empty";
+    empty.textContent = "Aucun client";
+    previewParts.characters.replaceChildren(empty);
+  } else {
+    previewParts.characters.replaceChildren(
+      ...clients.map((client) => renderClientCell(client, false)),
+    );
+  }
+}
+
+/** Les boutons de l'aperçu : ceux du bandeau choisi (ils ne font rien). */
+function renderPreviewTools(orientation: Orientation): void {
+  const flip = orientation === "vertical" ? "⇆" : "⇅";
+  const labels =
+    pickedPip === "pl" ? ["⚔✓", "↶", "+ client", flip, "⤢"] : ["👥", "🔃", "⏸", flip, "⤢"];
+  const buttons = labels.map((text, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    // Le premier bouton du bandeau PL est mis en avant, comme dans le vrai.
+    if (pickedPip !== "pl" || i > 0) button.className = "small";
+    button.textContent = text;
+    return button;
+  });
+  const tools: HTMLElement[] = buttons;
+  if (pickedPip === "pl") {
+    const earned = document.createElement("span");
+    earned.className = "pl-earned";
+    earned.textContent = `gagné ${kamas(plSession()?.earned ?? 0)}`;
+    tools.push(earned);
+  }
+  previewParts.tools.replaceChildren(...tools);
+}
+
+/** Sélecteur « Comptes | PL » : change le bandeau réglé dans l'onglet. */
+function pickPip(kind: PipKind): void {
+  pickedPip = kind;
+  writePref("pip-settings-kind", kind);
+  renderPipKind();
+  renderPipPreview();
+}
+
+function renderPipKind(): void {
+  el("pip-kind-team").setAttribute("aria-pressed", String(pickedPip === "team"));
+  el("pip-kind-pl").setAttribute("aria-pressed", String(pickedPip === "pl"));
+  previewParts.root.classList.toggle("pl-pip", pickedPip === "pl");
+  el("pip-display-team").hidden = pickedPip !== "team";
+  el("pip-display-pl").hidden = pickedPip !== "pl";
 }
 
 function setPipOrientation(orientation: Orientation): void {
-  writeOrientation("team", orientation);
+  writeOrientation(pickedPip, orientation);
   renderPipPreview();
 }
 
@@ -623,7 +686,7 @@ function enablePreviewResize(handle: HTMLElement): void {
   let pending: PointerEvent | null = null;
   const applyResize = () => {
     if (!resizing || pending === null) return;
-    const orientation = readOrientation("team");
+    const orientation = readOrientation(pickedPip);
     const vertical = orientation === "vertical";
     const { x, y, size } = resizing;
     // Les mouvements de la souris sont divisés par la réduction de l'aperçu :
@@ -638,8 +701,8 @@ function enablePreviewResize(handle: HTMLElement): void {
     ghost.style.width = `${target.width * previewScale}px`;
     ghost.style.height = `${target.height * previewScale}px`;
     const lines = linesForSize(previewParts, orientation, target);
-    if (lines !== readLines("team", orientation)) {
-      saveLines("team", orientation, lines);
+    if (lines !== readLines(pickedPip, orientation)) {
+      saveLines(pickedPip, orientation, lines);
       renderPipPreview();
     }
   };
@@ -663,8 +726,8 @@ function enablePreviewResize(handle: HTMLElement): void {
 
 /** Bouton « Tailles par défaut » : une seule ligne, dans les deux orientations. */
 function resetPipSizes(): void {
-  saveLines("team", "horizontal", 1);
-  saveLines("team", "vertical", 1);
+  saveLines(pickedPip, "horizontal", 1);
+  saveLines(pickedPip, "vertical", 1);
   renderPipPreview();
 }
 
@@ -673,6 +736,9 @@ function bindPipSettings(): void {
   el("tab-pip-button").addEventListener("click", () => showTab("pip"));
   el("tab-pl-button").addEventListener("click", () => showTab("pl"));
   el("tab-look-button").addEventListener("click", () => showTab("look"));
+  el("pip-kind-team").addEventListener("click", () => pickPip("team"));
+  el("pip-kind-pl").addEventListener("click", () => pickPip("pl"));
+  renderPipKind();
   el("pip-horizontal").addEventListener("click", () => setPipOrientation("horizontal"));
   el("pip-vertical").addEventListener("click", () => setPipOrientation("vertical"));
   for (const handle of document.querySelectorAll<HTMLElement>(".resize-handle")) {
@@ -682,7 +748,7 @@ function bindPipSettings(): void {
   // Le bandeau a été étiré, tourné... (l'événement `storage` ne vient que des
   // autres fenêtres, jamais de nos propres écritures).
   window.addEventListener("storage", (event) => {
-    if (isPipPref("team", event.key) && !resizing) renderPipPreview();
+    if (isPipPref(pickedPip, event.key) && !resizing) renderPipPreview();
   });
 }
 
@@ -832,7 +898,8 @@ async function start(): Promise<void> {
   );
   bindControls();
   watchVisibility();
-  fireAndForget(startPlTab());
+  // L'aperçu du bandeau PL suit la séance.
+  fireAndForget(startPlTab(renderPipPreview));
   // Le rafraîchissement régulier démarre avant tout appel qui pourrait
   // échouer : si l'un d'eux échoue, la liste se remplira quand même.
   refreshWhileVisible(() => fireAndForget(refresh()), REFRESH_INTERVAL_MS);

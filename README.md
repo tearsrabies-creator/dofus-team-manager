@@ -12,7 +12,9 @@ Petit gestionnaire d'équipe multicompte pour Dofus (Windows), inspiré du modul
 - un bandeau **horizontal ou vertical, sur plusieurs colonnes ou rangées** : en étirant ses bords (ou l'aperçu de l'onglet « Bandeau »), un bandeau vertical passe à deux colonnes de pseudos dès qu'elles tiennent, puis à trois…, et de même en hauteur pour un bandeau horizontal. Il colle toujours à son contenu : ses bords se recollent aux pseudos quand on relâche. Un double-clic sur sa poignée ⠿, ou le bouton « Tailles par défaut », le remet sur une seule ligne ;
 - le bouton — **cache l'application dans la zone de notification** (près de l'horloge, du volume et de la langue du clavier) : un clic sur l'icône la fait revenir, un clic droit ouvre un menu (afficher, bandeau, quitter). Windows range d'abord les nouvelles icônes dans le menu des icônes cachées (^) : faites-la glisser vers la barre des tâches pour qu'elle reste visible ;
 - une seule instance à la fois : relancer l'application réaffiche celle qui tourne déjà ;
-- une fenêtre en deux onglets : **Équipe** (fenêtres, groupe, raccourcis) et **Bandeau** (réglages du bandeau, avec un aperçu en direct) ;
+- des **séances de PL** (onglet **PL**) : notez les clients (personnages d'autres joueurs) et le nombre de combats qu'ils ont payés, puis « ⚔ Combat terminé » retire un combat à chacun. Un prix par combat, modifiable à tout moment, avec un prix perso possible pour chaque client : les combats déjà payés gardent toujours leur prix. L'onglet compte l'argent encaissé, gagné et à rendre ; « ↶ Annuler » rattrape un clic de trop, ✕ retire un client en le remboursant, « Fin de session » écrit le bilan. Tout est noté dans un journal lisible (titres en couleur, un client par ligne), aussi écrit dans le fichier `pl.log` (un clic sur son nom ouvre son dossier). La séance est enregistrée à chaque action : elle survit à une fermeture ou à un plantage ;
+- un **bandeau PL**, affiché quand « PL actif » est coché, en même temps que le bandeau des comptes : ⚔✓ (combat terminé), ↶, +1 / +5 par client, ✕ (deux clics s'il reste des combats), « + client » (le bandeau prend le clavier le temps de taper le nom, puis rend la main au jeu). Il s'oriente et s'étire comme l'autre bandeau, avec ses propres réglages, et un **raccourci clavier** facultatif fait « combat terminé » ;
+- une fenêtre en quatre onglets : **Équipe** (fenêtres, groupe, raccourcis), **Bandeau** (réglages des deux bandeaux, avec un aperçu en direct), **PL** (séances de PL) et **Apparence** (thèmes) ;
 - une fenêtre sans cadre Windows qui prend juste la taille de son contenu (on la déplace en la saisissant n'importe où, hors boutons et champs), des textes d'aide qu'on peut masquer (?), un thème clair ou sombre.
 
 Ce que l'outil ne fait **pas**, volontairement : pas de connexion des comptes, pas de lecture de la mémoire du jeu, pas d'injection, pas de lecture du réseau. Il gère seulement des fenêtres Windows, comme nAiO.
@@ -48,9 +50,11 @@ L'application tient un journal des problèmes : `%LOCALAPPDATA%\com.dofusteamman
 
 ## Configuration
 
-Fichier : `%APPDATA%\com.dofusteammanager.desktop\config.json` (ordre, cases cochées, chef, raccourcis). On peut le lire et le modifier à la main, application fermée. Les fichiers des premières versions (clés en français) sont toujours relus.
+Fichier : `%APPDATA%\com.dofusteammanager.desktop\config.json` (ordre, cases cochées, chef, raccourcis, dont `plFight` pour « combat terminé »). On peut le lire et le modifier à la main, application fermée. Les fichiers des premières versions (clés en français) sont toujours relus.
 
-Les préférences d'affichage (thème, aide, onglet affiché, position, orientation et nombre de colonnes / rangées du bandeau, ouverture automatique du bandeau) sont gardées à part, dans le stockage du navigateur intégré.
+Les préférences d'affichage (thème, aide, onglet affiché, position, orientation et nombre de colonnes / rangées de chaque bandeau, ouverture automatique du bandeau, heure dans le journal PL) sont gardées à part, dans le stockage du navigateur intégré.
+
+La séance de PL en cours est dans `pl-session.json`, à côté de `config.json` ; s'il était abîmé, il serait mis de côté (`pl-session.bad.json`) et l'application repartirait d'une séance vide. Le journal des séances est `%LOCALAPPDATA%\com.dofusteammanager.desktop\logs\pl.log`, à côté de `crash.log` : il garde toutes les séances, une entrée par action.
 
 Les raccourcis s'écrivent avec les noms de touches du web, séparés par `+` : des modificateurs (`Control`, `Alt`, `Shift`, `Super`, ou avec un côté : `ControlLeft`, `AltRight`, `ShiftLeft`, `MetaRight`…), puis une touche (`Tab`, `KeyP`, `Digit1`, `F2`, `ArrowRight`, `Backquote` pour la touche ²…). Exemple : `ControlLeft+Alt+KeyP`.
 
@@ -120,32 +124,37 @@ Le code (noms de fichiers, de variables, de fonctions) est en anglais ; les comm
 
 ### Les fichiers, dans l'ordre où les lire
 
-| Fichier                                    | Rôle                                                                                                                               |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `src-tauri/src/navigation.rs`              | Logique pure : lire un titre de fenêtre, trier, choisir la fenêtre suivante. Le plus simple pour commencer, avec ses tests en bas. |
-| `src-tauri/src/config.rs`                  | Le fichier de configuration JSON (ordre, sélection, chef, raccourcis).                                                             |
-| `src-tauri/src/combo.rs`                   | Lire une combinaison (« ControlLeft+Alt+KeyP ») et la comparer à l'état du clavier. Logique pure, testée.                          |
-| `src-tauri/src/game_windows.rs`            | Les appels à l'API Windows sur les fenêtres (code `unsafe` isolé ici).                                                             |
-| `src-tauri/src/foreground.rs`              | Être prévenu des changements de premier plan.                                                                                      |
-| `src-tauri/src/shortcuts.rs`               | Les actions des raccourcis et la règle qui décide lesquels sont actifs.                                                            |
-| `src-tauri/src/input.rs`                   | L'écoute du clavier sur son propre thread : raccourcis Windows ou crochet clavier.                                                 |
-| `src-tauri/src/clipboard.rs`               | Écrire dans le presse-papiers (marche aussi depuis le bandeau, qui n'a jamais le focus).                                           |
-| `src-tauri/src/updater.rs`                 | La mise à jour automatique (vérification, téléchargement, installation).                                                           |
-| `src-tauri/windows/hooks.nsh`              | Ajout à l'installateur Windows : désinstalle l'ancienne « Dofus Organizer ».                                                       |
-| `src-tauri/src/tray.rs`                    | L'icône dans la zone de notification et son menu.                                                                                  |
-| `src-tauri/src/crash_log.rs`               | Le journal des problèmes (paniques, erreurs de mise à jour).                                                                       |
-| `src-tauri/src/commands.rs`                | Les commandes appelables par l'interface.                                                                                          |
-| `src-tauri/src/lib.rs`                     | L'état partagé, les actions, et le démarrage qui relie le tout.                                                                    |
-| `src/common.ts`                            | Ce qui sert aux deux fenêtres : types, invitations, couronne, préférences, taille automatique.                                     |
-| `src/shortcut-field.ts`                    | Les champs de saisie des raccourcis.                                                                                               |
-| `src/classes.ts`                           | Les symboles de classe (images dans `public/classes/`).                                                                            |
-| `src/main.ts`                              | La fenêtre principale : onglets, liste, glisser-déposer, invitations, raccourcis, masquage, aperçu du bandeau.                     |
-| `src/pip.ts`                               | Le bandeau : les pseudos cliquables, sa taille qui colle au contenu.                                                               |
-| `src/pip-layout.ts`                        | La disposition du bandeau (orientation, colonnes / lignes), partagée avec son aperçu dans l'onglet « Bandeau ».                    |
-| `index.html`, `pip.html`, `src/styles.css` | La structure des deux fenêtres et leur apparence.                                                                                  |
-| `src-tauri/tauri.conf.json`                | Réglages de Tauri (fenêtres, sécurité, installateur).                                                                              |
-| `src-tauri/capabilities/default.json`      | Les fonctions de Tauri que l'interface a le droit d'utiliser.                                                                      |
-| `src-tauri/Cargo.toml`, `package.json`     | Les dépendances côté Rust et côté interface.                                                                                       |
+| Fichier                                                   | Rôle                                                                                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src-tauri/src/navigation.rs`                             | Logique pure : lire un titre de fenêtre, trier, choisir la fenêtre suivante. Le plus simple pour commencer, avec ses tests en bas. |
+| `src-tauri/src/config.rs`                                 | Le fichier de configuration JSON (ordre, sélection, chef, raccourcis).                                                             |
+| `src-tauri/src/combo.rs`                                  | Lire une combinaison (« ControlLeft+Alt+KeyP ») et la comparer à l'état du clavier. Logique pure, testée.                          |
+| `src-tauri/src/game_windows.rs`                           | Les appels à l'API Windows sur les fenêtres (code `unsafe` isolé ici).                                                             |
+| `src-tauri/src/foreground.rs`                             | Être prévenu des changements de premier plan.                                                                                      |
+| `src-tauri/src/shortcuts.rs`                              | Les actions des raccourcis et la règle qui décide lesquels sont actifs.                                                            |
+| `src-tauri/src/input.rs`                                  | L'écoute du clavier sur son propre thread : raccourcis Windows ou crochet clavier.                                                 |
+| `src-tauri/src/clipboard.rs`                              | Écrire dans le presse-papiers (marche aussi depuis le bandeau, qui n'a jamais le focus).                                           |
+| `src-tauri/src/updater.rs`                                | La mise à jour automatique (vérification, téléchargement, installation).                                                           |
+| `src-tauri/windows/hooks.nsh`                             | Ajout à l'installateur Windows : désinstalle l'ancienne « Dofus Organizer ».                                                       |
+| `src-tauri/src/tray.rs`                                   | L'icône dans la zone de notification et son menu.                                                                                  |
+| `src-tauri/src/pl.rs`                                     | Les règles des séances de PL (lots, prix, annulation, remboursement, textes du journal). Logique pure, testée.                     |
+| `src-tauri/src/pl_store.rs`                               | La séance de PL sur le disque et le journal `pl.log`.                                                                              |
+| `src-tauri/src/crash_log.rs`                              | Le journal des problèmes (paniques, erreurs de mise à jour).                                                                       |
+| `src-tauri/src/commands.rs`                               | Les commandes appelables par l'interface.                                                                                          |
+| `src-tauri/src/lib.rs`                                    | L'état partagé, les actions, et le démarrage qui relie le tout.                                                                    |
+| `src/common.ts`                                           | Ce qui sert aux deux fenêtres : types, invitations, couronne, préférences, taille automatique.                                     |
+| `src/shortcut-field.ts`                                   | Les champs de saisie des raccourcis.                                                                                               |
+| `src/classes.ts`                                          | Les symboles de classe (images dans `public/classes/`).                                                                            |
+| `src/main.ts`                                             | La fenêtre principale : onglets, liste, glisser-déposer, invitations, raccourcis, masquage, aperçu du bandeau.                     |
+| `src/pip.ts`                                              | Le bandeau : les pseudos cliquables, sa taille qui colle au contenu.                                                               |
+| `src/pip-window.ts`                                       | La fenêtre d'un bandeau (comptes ou PL) : taille qui colle au contenu, étirement, orientation.                                     |
+| `src/pl.ts`, `src/pl-tab.ts`                              | Les séances de PL côté interface : types, montants, journal, et l'onglet PL.                                                       |
+| `src/pl-pip.ts`                                           | Le bandeau PL : clients, combat terminé, saisie d'un client.                                                                       |
+| `src/pip-layout.ts`                                       | La disposition du bandeau (orientation, colonnes / lignes), partagée avec son aperçu dans l'onglet « Bandeau ».                    |
+| `index.html`, `pip.html`, `pl-pip.html`, `src/styles.css` | La structure des trois fenêtres et leur apparence.                                                                                 |
+| `src-tauri/tauri.conf.json`                               | Réglages de Tauri (fenêtres, sécurité, installateur).                                                                              |
+| `src-tauri/capabilities/default.json`                     | Les fonctions de Tauri que l'interface a le droit d'utiliser.                                                                      |
+| `src-tauri/Cargo.toml`, `package.json`                    | Les dépendances côté Rust et côté interface.                                                                                       |
 
 ### Notions Rust croisées dans le code
 

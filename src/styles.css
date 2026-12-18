@@ -1328,3 +1328,16 @@ button.link:hover {
 #add-count {
   width: 3.5em;
 }
+
+/* --- Onglet Bandeau : choix du bandeau réglé --- */
+
+.pip-kind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.pip-kind span {
+  color: var(--text-muted);
+}

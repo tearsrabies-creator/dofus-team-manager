@@ -26,12 +26,21 @@ import {
 const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
 
-/** La dernière séance reçue de Rust. */
-let session: PlSession;
+/** La dernière séance reçue de Rust (vide avant la première). */
+let session: PlSession | undefined;
+/** La même, une fois reçue : le reste du fichier ne s'en sert qu'après. */
+let current: PlSession;
 /** Le nombre d'entrées du journal déjà affichées (pour ne défiler qu'au besoin). */
 let shownEntries = -1;
 /** Vrai si un redessin des clients attend la fin d'une saisie de prix. */
 let clientsPending = false;
+/** Appelée après chaque redessin (l'aperçu du bandeau PL suit la séance). */
+let onRender: () => void = () => undefined;
+
+/** La dernière séance reçue de Rust (`undefined` avant la première). */
+export function plSession(): PlSession | undefined {
+  return session;
+}
 
 /** Envoie une action à Rust et redessine avec la séance renvoyée. */
 async function act(action: PlAction): Promise<void> {
@@ -55,23 +64,25 @@ function readAmount(field: HTMLInputElement): number | null | undefined {
 
 function render(next: PlSession): void {
   session = next;
-  input("pl-active").checked = session.active;
+  current = next;
+  input("pl-active").checked = current.active;
   // On ne remplace pas un prix en cours de saisie.
-  if (document.activeElement !== el("pl-price")) input("pl-price").value = String(session.price);
-  input("pl-new-price").placeholder = `${kamas(session.price)} (défaut)`;
+  if (document.activeElement !== el("pl-price")) input("pl-price").value = String(current.price);
+  input("pl-new-price").placeholder = `${kamas(current.price)} (défaut)`;
 
-  const toRefund = session.clients.reduce((sum, c) => sum + owed(c), 0);
-  el("pl-collected").textContent = kamas(session.collected);
-  el("pl-earned").textContent = kamas(session.earned);
+  const toRefund = current.clients.reduce((sum, c) => sum + owed(c), 0);
+  el("pl-collected").textContent = kamas(current.collected);
+  el("pl-earned").textContent = kamas(current.earned);
   el("pl-owed").textContent = kamas(toRefund);
 
-  (el("pl-fight") as HTMLButtonElement).disabled = !canFight(session);
-  (el("pl-undo") as HTMLButtonElement).disabled = session.history.length === 0;
+  (el("pl-fight") as HTMLButtonElement).disabled = !canFight(current);
+  (el("pl-undo") as HTMLButtonElement).disabled = current.history.length === 0;
   (el("pl-end") as HTMLButtonElement).disabled =
-    session.clients.length === 0 && session.collected === 0;
+    current.clients.length === 0 && current.collected === 0;
 
   renderClients();
   renderJournal();
+  onRender();
 }
 
 /**
@@ -85,7 +96,7 @@ function renderClients(): void {
     return;
   }
   clientsPending = false;
-  if (session.clients.length === 0) {
+  if (current.clients.length === 0) {
     const empty = document.createElement("span");
     empty.className = "empty";
     empty.textContent = "Aucun client pour l'instant.";
@@ -99,7 +110,7 @@ function renderClients(): void {
     cell.textContent = text;
     head.append(cell);
   }
-  list.replaceChildren(head, ...session.clients.map(clientRow));
+  list.replaceChildren(head, ...current.clients.map(clientRow));
 }
 
 /** Un petit bouton de la liste. */
@@ -132,15 +143,15 @@ function clientRow(client: PlClient): HTMLDivElement {
   price.step = "1000";
   price.className = "pl-unit";
   price.classList.toggle("default", client.customPrice === null);
-  price.value = String(unitPrice(session, client));
-  price.title = `Prix unitaire de ${client.name}. Vide : prix d'un combat (${kamas(session.price)})`;
+  price.value = String(unitPrice(current, client));
+  price.title = `Prix unitaire de ${client.name}. Vide : prix d'un combat (${kamas(current.price)})`;
   price.setAttribute("aria-label", `Prix unitaire de ${client.name}`);
   price.addEventListener(
     "change",
     handler(async () => {
       const value = readAmount(price);
       if (value === undefined) {
-        price.value = String(unitPrice(session, client));
+        price.value = String(unitPrice(current, client));
         return;
       }
       await act({ type: "setClientPrice", name: client.name, price: value });
@@ -198,9 +209,9 @@ async function removeClient(client: PlClient): Promise<void> {
 /** Le journal ; il défile jusqu'en bas quand une entrée arrive. */
 function renderJournal(): void {
   const journal = el("pl-journal");
-  journal.replaceChildren(...session.journal.map(renderEntry));
-  if (session.journal.length !== shownEntries) {
-    shownEntries = session.journal.length;
+  journal.replaceChildren(...current.journal.map(renderEntry));
+  if (current.journal.length !== shownEntries) {
+    shownEntries = current.journal.length;
     journal.scrollTop = journal.scrollHeight;
   }
 }
@@ -232,7 +243,7 @@ async function onPriceChange(): Promise<void> {
   const price = readAmount(field);
   // Vide ou invalide : on revient au prix actuel, sans rien changer.
   if (price === null || price === undefined) {
-    field.value = String(session.price);
+    field.value = String(current.price);
     return;
   }
   await act({ type: "setPrice", price });
@@ -250,7 +261,8 @@ async function onEndSession(): Promise<void> {
 }
 
 /** Prépare l'onglet PL. À appeler une fois, au démarrage de la fenêtre. */
-export async function startPlTab(): Promise<void> {
+export async function startPlTab(onChange: () => void): Promise<void> {
+  onRender = onChange;
   applyShowTime();
   el("pl-add").addEventListener("submit", handler(onAddClient));
   el("pl-price").addEventListener("change", handler(onPriceChange));

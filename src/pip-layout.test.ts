@@ -33,6 +33,9 @@ describe("isPipPref", () => {
   it("ignore la position et les autres préférences", () => {
     expect(isPipPref("team", "pip-position")).toBe(false);
     expect(isPipPref("team", "theme")).toBe(false);
+    // Le choix du bandeau réglé dans l'onglet Bandeau n'est pas une disposition.
+    expect(isPipPref("team", "pip-settings-kind")).toBe(false);
+    expect(isPipPref("pl", "pip-settings-kind")).toBe(false);
   });
 
   it("considère un effacement complet comme un changement", () => {

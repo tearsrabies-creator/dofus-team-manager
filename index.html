@@ -178,6 +178,16 @@
       <!-- Onglet « Bandeau » : les réglages du bandeau, avec un aperçu dessiné
            par le même code que le vrai (pip-layout.ts). -->
       <div id="tab-pip" class="tab-panel" role="tabpanel" aria-labelledby="tab-pip-button" hidden>
+        <!-- Le bandeau réglé ici : celui des comptes ou celui des séances de PL.
+             Les sections ci-dessous s'appliquent au bandeau choisi. -->
+        <div class="pip-kind">
+          <span>Bandeau à régler</span>
+          <div class="segmented" role="group" aria-label="Bandeau à régler">
+            <button id="pip-kind-team" class="small" type="button">Comptes</button>
+            <button id="pip-kind-pl" class="small" type="button">PL</button>
+          </div>
+        </div>
+
         <section>
           <h2>Aperçu</h2>
           <p class="help">
@@ -204,13 +214,8 @@
               <div id="pip-preview" class="pip horizontal" inert>
                 <span class="grip">⠿</span>
                 <div id="pip-preview-characters" class="characters pip-grid"></div>
-                <div id="pip-preview-tools" class="pip-tools pip-grid">
-                  <button class="small" type="button">👥</button>
-                  <button class="small" type="button">🔃</button>
-                  <button class="small" type="button">⏸</button>
-                  <button id="pip-preview-orientation" class="small" type="button">⇅</button>
-                  <button class="small" type="button">⤢</button>
-                </div>
+                <!-- Les boutons du bandeau choisi (main.ts, renderPipPreview). -->
+                <div id="pip-preview-tools" class="pip-tools pip-grid"></div>
               </div>
             </div>
           </div>
@@ -247,7 +252,20 @@
           </div>
         </section>
 
-        <section>
+        <section id="pip-display-pl" hidden>
+          <h2>Affichage</h2>
+          <p>
+            Le bandeau PL s'affiche quand la case « PL actif » de l'onglet PL est cochée, que
+            l'application soit ouverte ou masquée.
+          </p>
+          <p class="help">
+            ⚔✓ termine un combat (un de moins pour chaque client), ↶ l'annule, +1 / +5 ajoutent des
+            combats payés, ✕ retire un client (deux clics s'il lui reste des combats), « + client »
+            en ajoute un et ⤢ fait revenir l'application.
+          </p>
+        </section>
+
+        <section id="pip-display-team">
           <h2>Affichage</h2>
           <p class="help">
             Un petit bandeau toujours visible, à placer dans un coin de l'écran : un clic sur un
