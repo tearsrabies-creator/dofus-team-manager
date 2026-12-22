@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette — Plans de combat (Dofus Team Manager)</title>
+<style>
+  :root{--bg:#1b1a18;--surface:#26241f;--surface2:#2f2c26;--text:#ece7de;--muted:#a39b8e;--border:#3d3931;--accent:#e08a3c;--active:#4a3622;--ally:#3a5b7a;--ok:#5f9e5f}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#111;color:var(--text);padding:20px}
+  h1{font-size:18px;margin:0 0 4px} .note{color:var(--muted);font-size:12.5px;margin:0 0 16px}
+  .stage{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+  .win{background:var(--bg);border:1px solid var(--border);border-radius:8px;width:760px;overflow:hidden}
+  .tabs{display:flex;gap:2px;background:var(--surface);padding:6px 8px 0}
+  .tab{padding:6px 12px;border-radius:6px 6px 0 0;color:var(--muted)} .tab.on{background:var(--bg);color:var(--text);font-weight:600}
+  .body{padding:12px 14px}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  select,input,textarea,button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:4px 8px}
+  button{cursor:pointer} button.primary{background:var(--accent);border-color:var(--accent);color:#1b1a18;font-weight:600}
+  button:hover{filter:brightness(1.15)}
+  h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:14px 0 6px}
+  .slots{display:flex;gap:6px;flex-wrap:wrap}
+  .slot{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border-radius:6px;background:var(--surface);border:1px solid var(--border);font-size:13px}
+  .slot img{width:22px;height:22px}
+  .slot .who{font-size:11px;color:var(--muted)} .slot.mine{border-color:var(--accent)} .slot.ally{border-color:var(--ally)}
+  .slot .idx{color:var(--muted);font-size:11px;width:12px;text-align:right}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{border:1px solid var(--border);padding:5px 6px;vertical-align:top;text-align:left}
+  th{background:var(--surface);font-weight:600;white-space:nowrap} th.mine{box-shadow:inset 0 -2px var(--accent)} th.ally{box-shadow:inset 0 -2px var(--ally)}
+  td.turn{white-space:nowrap;color:var(--muted);width:44px}
+  td.cur{background:var(--active)} td.empty{color:#5e584e}
+  td.allrow{background:#2b2a1f;font-style:italic}
+  td[contenteditable]:focus{outline:2px solid var(--accent)}
+  textarea{width:100%;height:120px;font:12px/1.35 Consolas,monospace}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .hint{font-size:12px;color:var(--muted)}
+  /* bandeau */
+  .pipwrap{width:330px}
+  .pip{background:var(--bg);border:1px solid var(--accent);border-radius:8px;box-shadow:0 6px 24px #000a;overflow:hidden}
+  .piphead{display:flex;align-items:center;gap:6px;background:var(--surface);padding:5px 8px;font-size:13px}
+  .piphead b{flex:1} .piphead button{padding:0 6px;font-size:12px}
+  .grip{color:var(--muted);cursor:grab}
+  .now{padding:8px 10px}
+  .now .name{display:flex;gap:8px;align-items:center;font-weight:700;font-size:15px;margin-bottom:6px}
+  .now .name img{width:28px;height:28px}
+  .now .tag{font-size:11px;font-weight:600;background:var(--accent);color:#1b1a18;border-radius:4px;padding:1px 6px}
+  .act{display:flex;gap:7px;padding:3px 0;font-size:13.5px;cursor:pointer}
+  .act.done{color:var(--muted);text-decoration:line-through}
+  .act .box{width:15px;height:15px;border:1.5px solid var(--muted);border-radius:3px;flex:none;margin-top:2px}
+  .act.done .box{background:var(--ok);border-color:var(--ok)}
+  .tnote{margin:6px 10px;padding:5px 8px;background:#3a3417;border-radius:5px;font-size:12.5px}
+  .next{border-top:1px solid var(--border);padding:6px 10px;font-size:12.5px;color:var(--muted)}
+  .next div{padding:1px 0} .next .ally{color:#8fb3d6}
+  .sim{margin-top:14px;background:#1e1d1a;border:1px dashed var(--border);border-radius:8px;padding:10px;font-size:12.5px}
+  .sim button{margin:3px 3px 0 0}
+  .log{font:11.5px Consolas,monospace;color:var(--muted);margin-top:6px;max-height:110px;overflow:auto}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ok);color:#111;padding:8px 14px;border-radius:6px;display:none;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Maquette — plans de combat dans Dofus Team Manager</h1>
+<p class="note">Rien n'est branché au jeu : la zone pointillée en bas à droite simule ce que fait Dofus quand il donne le focus au personnage dont c'est le tour. Les cases du tableau sont modifiables (clic dedans).</p>
+
+<div class="stage">
+  <!-- Fenêtre principale -->
+  <div class="win">
+    <div class="tabs"><span class="tab">Équipe</span><span class="tab">Bandeau</span><span class="tab">PL</span><span class="tab on">Combats</span><span class="tab">Apparence</span></div>
+    <div class="body">
+      <div class="row">
+        <label>Plan :</label>
+        <select><option>Zuhul — v1 (à tester)</option><option>+ Nouveau plan…</option></select>
+        <label style="margin-left:8px"><input type="checkbox" id="active" checked> Combat en cours (affiche le bandeau combat)</label>
+      </div>
+
+      <h3>Ordre de jeu (initiative) — glisser pour réordonner</h3>
+      <div class="slots" id="slots"></div>
+      <p class="hint">Le plan parle de « rôles » (Cra 1, Cra 2…), pas de noms de personnages : c'est ce qui permet de le partager. Ici, chacun dit lesquels sont à lui (orange = mes persos, bleu = autre joueur).</p>
+
+      <h3>Actions par tour</h3>
+      <table id="grid"></table>
+      <div class="row" style="margin-top:6px"><button id="addTurn">+ Tour</button><span class="hint">La ligne « Tous » sert aux consignes de tour (prison, boosts…).</span></div>
+
+      <h3>Importer / partager</h3>
+      <div class="split">
+        <div>
+          <div class="hint">Coller des notes (une ligne par action, « Classe Tn : texte ») :</div>
+          <textarea id="notes">Elio T1 : 5 PA en fin de tour, à utiliser près du Dard
+Zobal T1 : Plastron + Masque, double CaC + sort 2 PA sur le Dard
+Enu T1 : invoquer dans la glyphe bleue, taper
+Sram T1 : Guet-apens sur les 2 mobs ; Brume (nécessaire ?) ; dps sur le mob le plus bas en PV
+Cra T1 : dps + placement
+Hupper T1 : dps + placement (initiative à revoir ?)
+Cra T1 : un peu de dps (2 vagabondes), placement près du boss
+Enu T2 : corruption sur le boss, tuer le Dard ?
+Tous T7 : booster les persos qui vont en prison
+Tous T8 : retour de prison (les 2 persos avec le plus de PV)</textarea>
+          <button id="import">Remplir le tableau avec ces notes</button>
+        </div>
+        <div>
+          <div class="hint">Code du plan, à coller dans Discord :</div>
+          <textarea id="code" readonly></textarea>
+          <button id="copy" class="primary">Copier le code du plan</button> <button>Importer un code…</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bandeau combat -->
+  <div class="pipwrap">
+    <div class="hint" style="margin-bottom:6px">Bandeau combat (toujours au premier plan, ne prend jamais le focus)</div>
+    <div class="pip">
+      <div class="piphead"><span class="grip">⠿</span><b id="pipTitle"></b><button id="prev" title="Tour précédent">◀</button><button id="nextT" title="Tour suivant">▶</button><button title="Fermer">✕</button></div>
+      <div id="tnote"></div>
+      <div class="now" id="now"></div>
+      <div class="next" id="next"></div>
+    </div>
+
+    <div class="sim">
+      <b>Simulation</b> — Dofus donne le focus à :
+      <div id="simBtns"></div>
+      <div class="log" id="log"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast">Code copié</div>
+
+<script>
+const IMG = c => `../../../public/classes/${c}.png`;
+const CLS = {Elio:"eliotrope",Zobal:"zobal",Enu:"enutrof",Sram:"sram",Cra:"cra",Hupper:"huppermage","?":"iop"};
+// Ordre d'après tes notes. Le 8e perso n'y est pas : laissé en « ? ».
+let slots = [
+  {role:"Elio",cls:"Elio",mine:true,name:"MonElio"},
+  {role:"Zobal",cls:"Zobal",mine:true,name:"MonZobal"},
+  {role:"Enu",cls:"Enu",mine:false},
+  {role:"Sram",cls:"Sram",mine:true,name:"MonSram"},
+  {role:"Cra 1",cls:"Cra",mine:true,name:"MonCra"},
+  {role:"Hupper",cls:"Hupper",mine:false},
+  {role:"Cra 2",cls:"Cra",mine:false},
+  {role:"8e perso ?",cls:"?",mine:false},
+];
+let plan = {}; // plan[turn][role] = [actions]  ; role "Tous" pour les consignes
+let nTurns = 8;
+let turn = 1, current = null, lastIdx = -1, done = new Set();
+
+function importNotes(){
+  plan = {};
+  const used = {};
+  document.getElementById("notes").value.split("\n").forEach(l=>{
+    const m = l.match(/^\s*(\S+)\s+T(\d+)\s*:\s*(.+)$/i); if(!m) return;
+    let [_,cls,t,txt] = m; t=+t;
+    let role = cls;
+    if(cls!=="Tous"){
+      const cands = slots.filter(s=>s.cls===cls);
+      if(cands.length>1){ const k=cls+t; used[k]=(used[k]||0); role=cands[Math.min(used[k],cands.length-1)].role; used[k]++; }
+      else if(cands.length===1) role=cands[0].role;
+    }
+    (plan[t] ||= {}); (plan[t][role] ||= []).push(...txt.split(/\s*;\s*/));
+    nTurns = Math.max(nTurns,t);
+  });
+  renderAll();
+}
+
+function renderSlots(){
+  const el=document.getElementById("slots"); el.innerHTML="";
+  slots.forEach((s,i)=>{
+    const d=document.createElement("div"); d.className="slot "+(s.mine?"mine":"ally");
+    d.innerHTML=`<span class="idx">${i+1}</span><img src="${IMG(CLS[s.cls])}" alt=""><div><div>${s.role}</div><div class="who">${s.mine?"moi · "+s.name:"autre joueur"}</div></div>`;
+    d.title="Clic : basculer moi / autre joueur"; d.style.cursor="pointer";
+    d.onclick=()=>{s.mine=!s.mine; if(s.mine&&!s.name)s.name="Mon"+s.cls; renderAll();};
+    el.appendChild(d);
+  });
+}
+function renderGrid(){
+  const g=document.getElementById("grid");
+  let h=`<tr><th>Tour</th>${slots.map(s=>`<th class="${s.mine?"mine":"ally"}">${s.role}</th>`).join("")}<th>Tous</th></tr>`;
+  for(let t=1;t<=nTurns;t++){
+    h+=`<tr><td class="turn">T${t}</td>`;
+    for(const s of [...slots,{role:"Tous"}]){
+      const a=(plan[t]&&plan[t][s.role])||[];
+      const cur = t===turn && current && current.role===s.role;
+      h+=`<td contenteditable data-t="${t}" data-r="${s.role}" class="${a.length?"":"empty"} ${cur?"cur":""} ${s.role==="Tous"&&a.length?"allrow":""}">${a.join("<br>")}</td>`;
+    }
+    h+="</tr>";
+  }
+  g.innerHTML=h;
+  g.querySelectorAll("td[contenteditable]").forEach(td=>td.onblur=()=>{
+    const t=+td.dataset.t,r=td.dataset.r; const v=td.innerText.split("\n").map(x=>x.trim()).filter(Boolean);
+    (plan[t] ||= {})[r]=v; renderPip(); renderCode();
+  });
+}
+function renderCode(){
+  const data={v:1,boss:"Zuhul",roles:slots.map(s=>[s.role,s.cls]),plan};
+  document.getElementById("code").value="DTM-PLAN1:"+btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+}
+function renderPip(){
+  document.getElementById("pipTitle").textContent=`Zuhul · Tour ${turn}`;
+  const tn=(plan[turn]&&plan[turn]["Tous"])||[];
+  document.getElementById("tnote").innerHTML=tn.map(x=>`<div class="tnote">📣 ${x}</div>`).join("");
+  const now=document.getElementById("now"), next=document.getElementById("next");
+  if(!current){ now.innerHTML=`<div class="hint">En attente du premier tour d'un de tes persos…</div>`; next.innerHTML=""; return; }
+  const acts=(plan[turn]&&plan[turn][current.role])||[];
+  now.innerHTML=`<div class="name"><img src="${IMG(CLS[current.cls])}" alt="">${current.role}<span class="tag">À TOI</span></div>`+
+    (acts.length? acts.map((a,i)=>{const k=`${turn}|${current.role}|${i}`;return `<div class="act ${done.has(k)?"done":""}" data-k="${k}"><span class="box"></span><span>${a}</span></div>`}).join("")
+      : `<div class="hint">Rien de prévu pour ce tour.</div>`);
+  now.querySelectorAll(".act").forEach(el=>el.onclick=()=>{const k=el.dataset.k; done.has(k)?done.delete(k):done.add(k); renderPip();});
+  // Ce qui suit jusqu'à ton prochain perso
+  const i=slots.indexOf(current); let out=[];
+  for(let j=1;j<=slots.length;j++){
+    const s=slots[(i+j)%slots.length]; const t= (i+j)>=slots.length? turn+1: turn;
+    const a=(plan[t]&&plan[t][s.role])||[];
+    out.push(`<div class="${s.mine?"":"ally"}">${s.mine?"▶ Ensuite, toi":"Allié"} · <b>${s.role}</b>${t!==turn?" (T"+t+")":""} : ${a.length?a.join(" ; "):"—"}</div>`);
+    if(s.mine) break;
+  }
+  next.innerHTML=out.join("");
+}
+function renderSim(){
+  const el=document.getElementById("simBtns"); el.innerHTML="";
+  slots.filter(s=>s.mine).forEach(s=>{const b=document.createElement("button");b.textContent=s.role;b.onclick=()=>focusSlot(s);el.appendChild(b);});
+  const b=document.createElement("button");b.textContent="Discord / autre fenêtre";b.onclick=()=>log("Focus hors Dofus : le bandeau ne bouge pas.");el.appendChild(b);
+}
+function log(t){const l=document.getElementById("log");l.innerHTML=`<div>${t}</div>`+l.innerHTML;}
+function focusSlot(s){
+  const idx=slots.indexOf(s);
+  if(lastIdx>=0 && idx<=lastIdx){turn++; log(`${s.role} reprend la main avant la fin du cycle → tour ${turn}.`);}
+  else log(`Focus sur ${s.role} (tour ${turn}).`);
+  lastIdx=idx; current=s; renderGrid(); renderPip();
+}
+function renderAll(){renderSlots();renderGrid();renderCode();renderPip();renderSim();}
+document.getElementById("import").onclick=importNotes;
+document.getElementById("addTurn").onclick=()=>{nTurns++;renderGrid();};
+document.getElementById("prev").onclick=()=>{turn=Math.max(1,turn-1);log(`Correction manuelle : tour ${turn}.`);renderGrid();renderPip();};
+document.getElementById("nextT").onclick=()=>{turn++;log(`Correction manuelle : tour ${turn}.`);renderGrid();renderPip();};
+document.getElementById("copy").onclick=()=>{navigator.clipboard?.writeText(document.getElementById("code").value);const t=document.getElementById("toast");t.style.display="block";setTimeout(()=>t.style.display="none",1200);};
+importNotes();
+</script>
+</body>
+</html>
