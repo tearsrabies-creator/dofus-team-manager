@@ -14,6 +14,12 @@ Pour l'instant, **l'utilisateur est seul à créer des plans** ; ses coéquipier
 
 **Principe d'interface (demande de l'utilisateur, 2026-12-22) : accompagner, ne pas perdre.** L'UX compte autant que le fond. Chaque écran montre peu de choses à la fois, dit quoi faire ensuite quand il est vide, et s'appuie sur ce que DTM affiche déjà : les **symboles de classe** de DTM (`public/classes/*.png`) partout où une classe apparaît, et les **noms des personnages** à côté pour qu'on sache tout de suite qui fait quoi.
 
+**Retours du 2026-12-24** (ils l'emportent sur la suite du document) :
+
+- Les noms des personnages sont **optionnels**. Un rôle sans nom est à moi si un de mes personnages connectés a cette classe ; « C'est moi » permet de corriger.
+- Le contenu des plans viendra plus tard, vidéo à l'appui. D'ici là, on travaille avec des actions bidon.
+- Les parties PL et Combats se masquent avec des cases « Fonctions affichées », dans une seule application, pour les joueurs qui ne veulent que la partie groupe.
+
 ## Objectifs
 
 - Créer, modifier, dupliquer et supprimer des **plans de combat** : un ordre de jeu (des rôles), et pour chaque tour, des actions par rôle plus des consignes pour tous.
