@@ -50,6 +50,9 @@ export interface CombatFight {
   current: number | null;
   last: number | null;
   otherWindow: boolean;
+  front: number | null;
+  seen: number[];
+  manual: number;
   /** Le personnage au premier plan, s'il n'est pas dans le plan. */
   outsider: string | null;
   checks: CombatCheck[];

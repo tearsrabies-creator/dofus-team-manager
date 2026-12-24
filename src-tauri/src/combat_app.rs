@@ -119,8 +119,9 @@ impl Combat {
     }
 
     /// La fenêtre Dofus de `character` est passée au premier plan (`None` :
-    /// une fenêtre pas encore connectée).
-    fn focus(&mut self, character: Option<&str>, team: &[Character]) {
+    /// une fenêtre pas encore connectée). `own` : à la demande de
+    /// l'application, ce n'est donc pas un début de tour.
+    fn focus(&mut self, character: Option<&str>, team: &[Character], own: bool) {
         let Some(plan) = self.fight.plan.and_then(|id| self.book.plan(id)) else {
             return;
         };
@@ -129,7 +130,11 @@ impl Combat {
             .iter()
             .find(|(_, name)| Some(name.as_str()) == character)
             .map(|(role, _)| *role);
-        self.fight.focus(plan, role, character);
+        if own {
+            self.fight.visit(role);
+        } else {
+            self.fight.focus(plan, role, character);
+        }
     }
 
     /// Les actions d'une case, pour savoir si une modification change
@@ -213,6 +218,8 @@ impl Combat {
                         return Err("Ajoutez d'abord un personnage au plan.".into());
                     }
                     self.fight.restart();
+                    // Hors combat, les fenêtres n'étaient pas suivies.
+                    self.fight.front = None;
                 }
                 self.fight.active = active;
             }
@@ -339,12 +346,13 @@ pub(crate) fn apply(app: &AppHandle, action: CombatAction) -> Result<CombatReply
 
 /// La fenêtre `id` vient de passer au premier plan (voir
 /// `on_foreground_changed`). Pendant un combat, si c'est Dofus qui l'a
-/// voulu, le personnage de cette fenêtre commence son tour.
+/// voulu, le personnage de cette fenêtre commence son tour. Si c'est
+/// l'application, on retient seulement quelle fenêtre est devant.
 pub(crate) fn on_focus(app: &AppHandle, id: isize) {
     let state = app.state::<AppState>();
     // À vérifier même sans combat : l'attente se termine ici.
     let own = crate::lock(&state.own_focus).is_own(id, Instant::now());
-    if own || !crate::lock(&state.combat).fight.active {
+    if !crate::lock(&state.combat).fight.active {
         return;
     }
     let Some(title) = game_windows::dofus_title(id) else {
@@ -355,7 +363,7 @@ pub(crate) fn on_focus(app: &AppHandle, id: isize) {
     let view = {
         let mut combat = crate::lock(&state.combat);
         let mut next = combat.clone();
-        next.focus(character.as_deref(), &team);
+        next.focus(character.as_deref(), &team, own);
         if next == *combat {
             return;
         }
@@ -586,14 +594,18 @@ mod tests {
             me("MonCra", "cra"),
             me("Mule", "iop"),
         ];
-        combat.focus(Some("MonCra"), &team);
+        combat.focus(Some("MonCra"), &team, false);
         assert_eq!((combat.fight.current, combat.fight.turn), (Some(cra), 1));
-        combat.focus(Some("MonSram"), &team);
+        combat.focus(Some("MonSram"), &team, false);
         assert_eq!((combat.fight.current, combat.fight.turn), (Some(sram), 1));
-        combat.focus(Some("Mule"), &team);
+        combat.focus(Some("Mule"), &team, false);
         assert_eq!(combat.fight.outsider.as_deref(), Some("Mule"));
-        combat.focus(Some("MonCra"), &team);
+        combat.focus(Some("MonCra"), &team, false);
         assert_eq!((combat.fight.current, combat.fight.turn), (Some(cra), 2));
+        // Affichée par l'application : une simple visite.
+        combat.focus(Some("MonSram"), &team, true);
+        assert_eq!((combat.fight.current, combat.fight.turn), (Some(cra), 2));
+        assert_eq!(combat.fight.front, Some(sram));
     }
 
     #[test]
