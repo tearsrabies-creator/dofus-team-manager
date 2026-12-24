@@ -1,5 +1,5 @@
 //! Lire et écrire un fichier JSON sans risquer de perdre ce qu'il contient.
-//! Sert à la séance de PL et aux plans de combat.
+//! Sert aux réglages, à la séance de PL et aux plans de combat.
 
 use serde::{de::DeserializeOwned, Serialize};
 use std::fs;
@@ -51,6 +51,7 @@ pub fn save<T: Serialize>(value: &T, path: &Path) -> Result<(), String> {
         );
     }
     drop(protected);
+    // L'opérateur `?` arrête la fonction et renvoie l'erreur si une étape échoue.
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }

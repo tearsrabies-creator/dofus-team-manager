@@ -55,9 +55,10 @@ pub fn save_config(
     config: Config,
 ) -> Result<Vec<String>, String> {
     config.save(&state.config_path)?;
-    let auto_update = config.advanced.auto_update;
     let features = config.features;
-    *crate::lock(&state.config) = config;
+    let auto_update = config.advanced.auto_update;
+    // `replace` met la nouvelle configuration en place et rend l'ancienne.
+    let before = std::mem::replace(&mut *crate::lock(&state.config), config);
     // Une partie qu'on vient de cacher s'arrête : son bandeau se ferme, et les
     // tours ne sont plus suivis. Ses données restent.
     if !features.pl && crate::lock(&state.pl).active {
@@ -67,8 +68,8 @@ pub fn save_config(
         combat_app::apply(&app, CombatAction::SetActive { active: false })?;
     }
     // Si la mise à jour automatique vient d'être activée, on vérifie tout de
-    // suite plutôt qu'au prochain lancement (sans effet si elle est coupée).
-    if auto_update {
+    // suite plutôt qu'au prochain lancement.
+    if auto_update && !before.advanced.auto_update {
         updater::check_in_background(&app);
     }
     Ok(shortcuts::sync(&app, true))
