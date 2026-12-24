@@ -59,7 +59,26 @@ function showError(text: string | null): void {
  * Envoie une action et redessine. Rend les lignes de notes illisibles, ou
  * `null` si Rust a refusé l'action (le message est alors affiché en haut).
  */
-async function act(action: CombatAction): Promise<string[] | null> {
+function act(action: CombatAction): Promise<string[] | null> {
+  const task = send(action);
+  lastSent = task;
+  return task;
+}
+
+/** La dernière action envoyée, pour l'attendre avant de fermer. */
+let lastSent: Promise<unknown> = Promise.resolve();
+
+/**
+ * Enregistre la saisie en cours avant la fermeture (Alt+F4 pendant qu'on
+ * tape) : quitter un champ envoie son contenu, puis on attend Rust. Pas plus
+ * d'une seconde : rien ne doit empêcher de fermer.
+ */
+export async function finishCombatEdits(): Promise<void> {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  await Promise.race([lastSent, new Promise((resolve) => setTimeout(resolve, 1000))]);
+}
+
+async function send(action: CombatAction): Promise<string[] | null> {
   try {
     const reply = await applyCombat(action);
     showError(reply.saveError && `Plan non enregistré : ${reply.saveError}`);

@@ -16,7 +16,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { classBadge } from "./classes";
-import { applyCombatWidth, refreshCombat, startCombatTab } from "./combat-tab";
+import { applyCombatWidth, finishCombatEdits, refreshCombat, startCombatTab } from "./combat-tab";
 import {
   applyTheme,
   Config,
@@ -900,6 +900,8 @@ function bindControls(): void {
 
 /** Écoute les événements envoyés par Rust. */
 async function listenToRust(): Promise<void> {
+  // La fenêtre va se fermer : elle attend la fin de cette fonction.
+  await getCurrentWindow().onCloseRequested(finishCombatEdits);
   // La fenêtre au premier plan a changé : mise à jour de la fenêtre active.
   await listen("foreground-changed", () => {
     if (!document.hidden) fireAndForget(refresh());

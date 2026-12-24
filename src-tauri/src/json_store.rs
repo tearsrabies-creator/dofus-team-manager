@@ -3,7 +3,12 @@
 
 use serde::{de::DeserializeOwned, Serialize};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+/// Les fichiers qu'on n'a pu ni lire ni mettre de côté (verrouillés par un
+/// antivirus, une sauvegarde...) : les écraser perdrait leur contenu.
+static PROTECTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
 
 /// Lit un fichier JSON. Fichier absent : valeur par défaut. Fichier
 /// illisible : il est mis de côté (`nom.bad.json`, pour pouvoir le récupérer
@@ -19,11 +24,11 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
         Err(error) => Err(error.to_string()),
     };
     parsed.unwrap_or_else(|error| {
-        crate::crash_log::write(&format!(
-            "{} illisible, mis de côté : {error}",
-            path.display()
-        ));
-        let _ = fs::rename(path, path.with_extension("bad.json"));
+        crate::crash_log::write(&format!("{} illisible : {error}", path.display()));
+        if fs::rename(path, path.with_extension("bad.json")).is_err() {
+            let mut protected = PROTECTED.lock().unwrap_or_else(PoisonError::into_inner);
+            protected.push(path.into());
+        }
         T::default()
     })
 }
@@ -34,8 +39,18 @@ pub fn load<T: DeserializeOwned + Default>(path: &Path) -> T {
 ///
 /// # Errors
 ///
-/// Le message de l'erreur d'écriture.
+/// Le message de l'erreur d'écriture. Refuse aussi d'écraser un fichier que
+/// `load` n'a pu ni lire ni mettre de côté.
 pub fn save<T: Serialize>(value: &T, path: &Path) -> Result<(), String> {
+    let protected = PROTECTED.lock().unwrap_or_else(PoisonError::into_inner);
+    if protected.iter().any(|p| p == path) {
+        return Err(
+            "le fichier était utilisé par un autre programme au démarrage. \
+             Relancez l'application pour retrouver son contenu."
+                .into(),
+        );
+    }
+    drop(protected);
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     }
@@ -67,6 +82,23 @@ mod tests {
             .unwrap();
         save(&book, &path).unwrap();
         assert_eq!(load::<Book>(&path), book);
+    }
+
+    #[test]
+    fn locked_file_is_never_overwritten() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let path = temp_dir("locked").join("combat-plans.json");
+        fs::write(&path, "mes plans").unwrap();
+        // Un antivirus ou une sauvegarde garde le fichier pour lui seul.
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        assert_eq!(load::<Book>(&path), Book::default());
+        drop(lock);
+        assert!(save(&Book::default(), &path).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "mes plans");
     }
 
     #[test]

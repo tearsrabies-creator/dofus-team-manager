@@ -56,9 +56,13 @@ tauri-plugin-updater = "2"
 # Plugin officiel « instance unique » : relancer l'application réaffiche
 # celle qui tourne déjà au lieu d'en démarrer une deuxième.
 tauri-plugin-single-instance = "2"
+# Partager un plan de combat : compresser, puis écrire en lettres et chiffres.
 flate2 = "1"
 base64 = "0.23"
-tauri-plugin-dialog = "2"
+# La boîte « Enregistrer sous » de Windows. Pas le plugin de Tauri
+# (tauri-plugin-dialog) : il remplace `confirm()` dans les pages par une
+# version qui n'attend pas la réponse.
+rfd = { version = "0.18", default-features = false }
 
 # Réglages de la version finale (`npm run tauri build`) : un exécutable plus
 # petit et plus rapide, au prix d'une compilation plus longue.

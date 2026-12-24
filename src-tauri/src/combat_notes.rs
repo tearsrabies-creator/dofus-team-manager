@@ -147,6 +147,9 @@ pub fn import(book: &mut Book, plan_id: u64, text: &str) -> Result<Vec<String>, 
 /// Crée des rôles jusqu'à en avoir `wanted` de cette classe, et rend le
 /// dernier. `None`, sans rien créer, s'il n'y a pas assez de place.
 fn create_up_to(book: &mut Book, plan: u64, class: &str, wanted: usize) -> Option<u64> {
+    if wanted > MAX_ROLES {
+        return None;
+    }
     let missing = wanted - roles_of_class(book.plan(plan)?, class).len();
     if book.plan(plan)?.roles.len() + missing > MAX_ROLES {
         return None;
@@ -263,6 +266,9 @@ mod tests {
         assert_eq!(actions(&book, id, 1, 1), ["B"]);
         let absurd = "Iop 99999 T1 A";
         assert_eq!(import(&mut book, id, absurd).unwrap(), [absurd]);
+        // Le plus grand nombre possible : l'addition ne doit pas déborder.
+        let huge = format!("Iop {} T1 A", usize::MAX);
+        assert_eq!(import(&mut book, id, &huge).unwrap(), [huge]);
     }
 
     #[test]

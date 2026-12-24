@@ -18,7 +18,6 @@
 use std::os::windows::process::CommandExt;
 
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_dialog::DialogExt;
 
 use crate::combat_app::{CombatAction, CombatReply, CombatState};
 use crate::combat_share::SharedPlan;
@@ -270,15 +269,15 @@ pub async fn combat_save_file(app: AppHandle, plan_id: u64) -> Result<bool, Stri
             combat_share::to_file(plan)?,
         )
     };
-    let dialog = app
-        .dialog()
-        .file()
+    let mut dialog = rfd::FileDialog::new()
         .add_filter("Plan de combat", &["dtmplan"])
         .set_file_name(name);
-    let Some(path) = dialog.blocking_save_file() else {
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    let Some(path) = dialog.save_file() else {
         return Ok(false);
     };
-    let path = path.into_path().map_err(|e| e.to_string())?;
     std::fs::write(path, text).map_err(|e| e.to_string())?;
     Ok(true)
 }

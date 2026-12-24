@@ -360,8 +360,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _folder| {
             tray::show_main(app);
         }))
-        // Les boîtes de dialogue de Windows (« Enregistrer sous »).
-        .plugin(tauri_plugin_dialog::init())
         // Le plugin officiel de mise à jour (voir updater.rs).
         .plugin(tauri_plugin_updater::Builder::new().build())
         // `setup` s'exécute une fois au démarrage, sur le thread principal.
