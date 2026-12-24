@@ -2,6 +2,8 @@
 //
 // Tests du dessin d'un client dans le bandeau PL (pl.ts) : `npm test`.
 // Ce fichier a besoin d'une page (simulée par happy-dom).
+// La ligne suivante donne à TypeScript les types de Node (pour lire styles.css).
+/// <reference types="node" />
 
 import { describe, expect, it } from "vitest";
 import { PlClient, renderClientCell } from "./pl";

@@ -7,8 +7,9 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
+
+use crate::{classes, json_store};
 
 /// `Serialize` / `Deserialize` (fournis par serde) savent convertir cette
 /// structure en JSON et inversement, champ par champ.
@@ -37,6 +38,34 @@ pub struct Config {
     #[serde(alias = "raccourcis")]
     pub shortcuts: Shortcuts,
     pub advanced: Advanced,
+    /// La classe de chaque personnage déjà vu (personnage → clé de classe,
+    /// voir classes.rs), pour les plans de combat.
+    pub classes: BTreeMap<String, String>,
+    /// Les parties facultatives affichées. Un fichier d'avant ce réglage
+    /// garde le PL, que tout le monde voyait.
+    #[serde(default = "Features::before_the_choice")]
+    pub features: Features,
+}
+
+/// Les parties facultatives de l'application, en plus de la gestion de
+/// l'équipe. Décochées (le cas d'une première installation), elles sont
+/// cachées et ne font rien ; leurs données restent sur le disque.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Features {
+    /// Les séances de PL.
+    pub pl: bool,
+    /// Les plans de combat.
+    pub combat: bool,
+}
+
+impl Features {
+    fn before_the_choice() -> Self {
+        Features {
+            pl: true,
+            combat: false,
+        }
+    }
 }
 
 /// Les réglages avancés.
@@ -75,6 +104,12 @@ pub struct Shortcuts {
     /// `rename` : en JSON, `plFight`, à la façon JavaScript.
     #[serde(rename = "plFight")]
     pub pl_fight: String,
+    /// Tour suivant / précédent d'un combat (voir `combat_turns.rs`). Vides
+    /// par défaut.
+    #[serde(rename = "combatNext")]
+    pub combat_next: String,
+    #[serde(rename = "combatPrevious")]
+    pub combat_previous: String,
 }
 
 // `impl Default for ...` écrit à la main : contrairement aux autres
@@ -87,21 +122,19 @@ impl Default for Shortcuts {
             toggle: String::new(),
             characters: BTreeMap::new(),
             pl_fight: String::new(),
+            combat_next: String::new(),
+            combat_previous: String::new(),
         }
     }
 }
 
 impl Config {
-    /// Lit la configuration depuis `path`. Si le fichier n'existe pas ou est
-    /// illisible, on repart de la configuration par défaut.
+    /// Lit la configuration depuis `path`. Si le fichier n'existe pas, on part
+    /// de la configuration par défaut ; s'il est illisible aussi, mais il est
+    /// gardé de côté (voir `json_store.rs`).
     /// Les champs inconnus (venant d'une ancienne version) sont ignorés.
     pub fn load(path: &Path) -> Config {
-        // `and_then` enchaîne une 2e opération seulement si la 1re a réussi ;
-        // `unwrap_or_default` prend la valeur par défaut en cas d'échec.
-        fs::read_to_string(path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default()
+        json_store::load(path)
     }
 
     /// Lit la configuration depuis `path` ; si elle n'existe pas encore,
@@ -120,13 +153,8 @@ impl Config {
     }
 
     /// Écrit la configuration dans `path` (en créant le dossier si besoin).
-    /// L'opérateur `?` arrête la fonction et renvoie l'erreur si une étape échoue.
     pub fn save(&self, path: &Path) -> Result<(), String> {
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-        }
-        let text = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        fs::write(path, text).map_err(|e| e.to_string())
+        json_store::save(self, path)
     }
 
     /// Ajoute à l'ordre et à la sélection les personnages jamais vus.
@@ -143,11 +171,22 @@ impl Config {
         }
         changed
     }
+
+    /// Retient la classe d'un personnage, lue dans le titre de sa fenêtre.
+    /// Rend `true` si c'est nouveau ; une classe inconnue est ignorée.
+    pub fn learn_class(&mut self, character: &str, class_name: &str) -> bool {
+        let Some(class) = classes::find(class_name) else {
+            return false;
+        };
+        let before = self.classes.insert(character.into(), class.into());
+        before.as_deref() != Some(class)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn new_characters_added_and_selected() {
@@ -222,6 +261,44 @@ mod tests {
     }
 
     #[test]
+    fn existing_config_keeps_pl() {
+        // Un fichier d'avant ce réglage : personne ne perd l'onglet PL.
+        let old: Config = serde_json::from_str(r#"{ "order": ["Joueur1"] }"#).unwrap();
+        assert!(old.features.pl);
+        assert!(!old.features.combat);
+        let chosen: Config = serde_json::from_str(r#"{ "features": { "combat": true } }"#).unwrap();
+        assert!(!chosen.features.pl);
+        assert!(chosen.features.combat);
+    }
+
+    #[test]
+    fn new_install_starts_with_the_team_only() {
+        let config = Config::load(Path::new("C:/ce/fichier/n-existe-pas.json"));
+        assert_eq!(config.features, Features::default());
+        assert!(!config.features.pl && !config.features.combat);
+    }
+
+    #[test]
+    fn combat_shortcuts_default_to_empty() {
+        let old: Config = serde_json::from_str(r#"{ "shortcuts": { "next": "F2" } }"#).unwrap();
+        assert_eq!(old.shortcuts.combat_next, "");
+        assert_eq!(old.shortcuts.combat_previous, "");
+        let new: Config =
+            serde_json::from_str(r#"{ "shortcuts": { "combatNext": "F3" } }"#).unwrap();
+        assert_eq!(new.shortcuts.combat_next, "F3");
+    }
+
+    #[test]
+    fn learn_class_reports_changes() {
+        // Un fichier d'avant ce réglage se charge.
+        let mut config: Config = serde_json::from_str(r#"{ "order": ["Joueur1"] }"#).unwrap();
+        assert!(config.learn_class("Joueur1", "Xélor"));
+        assert_eq!(config.classes["Joueur1"], "xelor");
+        assert!(!config.learn_class("Joueur1", "Xélor"));
+        assert!(!config.learn_class("Joueur1", "Dofus Retro v1.47"));
+    }
+
+    #[test]
     fn french_keys_from_older_versions_accepted() {
         let text = r#"{
             "ordre": ["Joueur1"], "chef": "Joueur1",
@@ -239,5 +316,49 @@ mod tests {
                 .map(String::as_str),
             Some("F5")
         );
+    }
+
+    /// Un dossier vide, propre à un test.
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("dtm-config-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn corrupt_config_is_set_aside() {
+        let dir = temp_dir("corrupt");
+        let path = dir.join("config.json");
+        fs::write(&path, r#"{ "order": ["Joueur1""#).unwrap();
+        let config = Config::load(&path);
+        assert!(config.order.is_empty());
+        // L'enregistrement suivant n'efface pas ce qu'on peut récupérer.
+        config.save(&path).unwrap();
+        let aside = fs::read_to_string(dir.join("config.bad.json")).unwrap();
+        assert_eq!(aside, r#"{ "order": ["Joueur1""#);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn locked_config_is_never_overwritten() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = temp_dir("locked");
+        let path = dir.join("config.json");
+        fs::write(&path, r#"{ "order": ["Joueur1"] }"#).unwrap();
+        // Un antivirus ou une sauvegarde garde le fichier pour lui seul.
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        let config = Config::load(&path);
+        drop(lock);
+        assert!(config.save(&path).is_err());
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            r#"{ "order": ["Joueur1"] }"#
+        );
+        let _ = fs::remove_dir_all(dir);
     }
 }

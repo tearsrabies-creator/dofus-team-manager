@@ -1,7 +1,9 @@
-// La fenêtre d'un bandeau (celui des comptes ou celui des séances de PL) :
-// sa taille, qui colle au contenu, et sa disposition (orientation, nombre de
-// colonnes ou de rangées). Le contenu lui-même est dessiné par pip.ts ou
-// pl-pip.ts ; ce module ne s'occupe que de la place qu'il prend.
+// La fenêtre d'un bandeau : sa taille, qui colle au contenu
+// (`stickToContent`, pour les trois bandeaux), et la disposition de ceux des
+// comptes et des séances de PL (`managePipWindow` : orientation, nombre de
+// colonnes ou de rangées). Le contenu lui-même est dessiné par pip.ts,
+// pl-pip.ts ou combat-pip.ts ; ce module ne s'occupe que de la place qu'il
+// prend.
 //
 // La fenêtre colle à son contenu. Quand l'utilisateur étire un bord, on
 // laisse faire Windows pendant le geste, en redisposant les éléments selon la
@@ -41,10 +43,83 @@ const RESIZE_SETTLE_MS = 250;
  */
 const OWN_RESIZE_GRACE_MS = 500;
 
+/**
+ * Fait coller la fenêtre à la taille de `root`, et la laisse s'étirer à la
+ * souris : `onStretch` reçoit alors la taille de la fenêtre à chaque
+ * mouvement, pour adapter le contenu. Le geste fini, la fenêtre se recolle.
+ */
+export function stickToContent(
+  root: HTMLElement,
+  onStretch: (size: Size) => void,
+): { fit: () => Promise<void> } {
+  /**
+   * Les tailles que nous avons nous-mêmes données à la fenêtre ces dernières
+   * secondes (demandées et obtenues) : un changement de taille qui n'en fait
+   * pas partie vient de l'utilisateur (il étire un bord).
+   */
+  const ownSizes: (Size & { at: number })[] = [];
+  /** Redimensionnements de notre part en cours, et la fin du dernier. */
+  let ownResizes = 0;
+  let ownResizeEnd = 0;
+  /** Vrai pendant que l'utilisateur étire le bandeau : on ne le recolle pas. */
+  let userResizing = false;
+  let settleTimer: number | undefined;
+
+  function rememberOwnSize(size: Size): void {
+    const now = Date.now();
+    ownSizes.push({ ...size, at: now });
+    while (ownSizes.length > 0 && now - ownSizes[0].at > 2000) ownSizes.shift();
+  }
+
+  /** Vrai si un changement de taille vers `size` vient de nous. */
+  function isOwnResize(size: Size): boolean {
+    return (
+      ownResizes > 0 ||
+      Date.now() - ownResizeEnd < OWN_RESIZE_GRACE_MS ||
+      matchesAny(size, ownSizes)
+    );
+  }
+
+  /** La fenêtre prend la taille du contenu, et reste entièrement sur son écran. */
+  async function fit(): Promise<void> {
+    if (userResizing) return;
+    const { width, height } = root.getBoundingClientRect();
+    rememberOwnSize({ width: Math.ceil(width), height: Math.ceil(height) });
+    ownResizes++;
+    try {
+      rememberOwnSize(await setContentSize({ width, height }));
+    } finally {
+      ownResizes--;
+      ownResizeEnd = Date.now();
+    }
+    await moveBackOnScreen();
+  }
+
+  /** La fenêtre a changé de taille : à notre demande, ou par l'utilisateur. */
+  function onWindowResized(): void {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    if (!userResizing && isOwnResize(size)) return;
+    userResizing = true;
+    onStretch(size);
+    // Geste fini (plus de changement depuis un moment) : on recolle.
+    clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      userResizing = false;
+      fireAndForget(fit());
+    }, RESIZE_SETTLE_MS);
+  }
+
+  // Sans taille minimale, Windows empêche une fenêtre redimensionnable d'être
+  // aussi basse que le bandeau horizontal.
+  fireAndForget(getCurrentWindow().setMinSize(new LogicalSize(24, 24)));
+  // La fenêtre suit le contenu (un élément de plus, une colonne de plus...).
+  new ResizeObserver(handler(fit)).observe(root);
+  window.addEventListener("resize", onWindowResized);
+  return { fit };
+}
+
 /** Ce que le bandeau peut demander à sa fenêtre. */
 export interface PipWindow {
-  /** L'orientation actuelle. */
-  orientation: () => Orientation;
   /** Redispose le contenu (après un changement de contenu). */
   layout: () => void;
   /** Bouton ⇅ / ⇆ : change d'orientation, avec le nombre de lignes retenu pour elle. */
@@ -66,74 +141,20 @@ export function managePipWindow(
   let orientation: Orientation = readOrientation(kind);
   let lines = readLines(kind, orientation);
 
-  /**
-   * Les tailles que nous avons nous-mêmes données à la fenêtre ces dernières
-   * secondes (demandées et obtenues) : un changement de taille qui n'en fait
-   * pas partie vient de l'utilisateur (il étire un bord).
-   */
-  const ownSizes: (Size & { at: number })[] = [];
-  /** Redimensionnements de notre part en cours, et la fin du dernier. */
-  let ownResizes = 0;
-  let ownResizeEnd = 0;
-  /** Vrai pendant que l'utilisateur étire le bandeau : on ne le recolle pas. */
-  let userResizing = false;
-  let settleTimer: number | undefined;
-
   function layout(): void {
     layoutPip(parts, orientation, lines);
     onLayout(orientation);
   }
 
-  function rememberOwnSize(size: Size): void {
-    const now = Date.now();
-    ownSizes.push({ ...size, at: now });
-    while (ownSizes.length > 0 && now - ownSizes[0].at > 2000) ownSizes.shift();
-  }
-
-  /** Vrai si un changement de taille vers `size` vient de nous. */
-  function isOwnResize(size: Size): boolean {
-    return (
-      ownResizes > 0 ||
-      Date.now() - ownResizeEnd < OWN_RESIZE_GRACE_MS ||
-      matchesAny(size, ownSizes)
-    );
-  }
-
-  /** La fenêtre prend la taille du contenu, et reste entièrement sur son écran. */
-  async function fitToContent(): Promise<void> {
-    if (userResizing) return;
-    const { width, height } = parts.root.getBoundingClientRect();
-    rememberOwnSize({ width: Math.ceil(width), height: Math.ceil(height) });
-    ownResizes++;
-    try {
-      rememberOwnSize(await setContentSize({ width, height }));
-    } finally {
-      ownResizes--;
-      ownResizeEnd = Date.now();
-    }
-    await moveBackOnScreen();
-  }
-
-  /** La fenêtre a changé de taille : à notre demande, ou par l'utilisateur. */
-  function onWindowResized(): void {
-    const size = { width: window.innerWidth, height: window.innerHeight };
-    if (!userResizing && isOwnResize(size)) return;
-    // L'utilisateur étire un bord : nombre de lignes selon la place (retenu
-    // tout de suite, pour que l'aperçu de la fenêtre principale suive).
-    userResizing = true;
+  // L'utilisateur étire un bord : nombre de lignes selon la place (retenu
+  // tout de suite, pour que l'aperçu de la fenêtre principale suive).
+  const { fit } = stickToContent(parts.root, (size) => {
     const newLines = linesForSize(parts, orientation, size);
-    if (newLines !== lines) {
-      lines = newLines;
-      saveLines(kind, orientation, lines);
-      layout();
-    }
-    // Geste fini (plus de changement depuis un moment) : on recolle.
-    clearTimeout(settleTimer);
-    settleTimer = window.setTimeout(() => {
-      userResizing = false;
-      fireAndForget(fitToContent());
-    }, RESIZE_SETTLE_MS);
-  }
+    if (newLines === lines) return;
+    lines = newLines;
+    saveLines(kind, orientation, lines);
+    layout();
+  });
 
   /**
    * Relit orientation et nombre de lignes dans les préférences et les
@@ -144,15 +165,9 @@ export function managePipWindow(
     orientation = readOrientation(kind);
     lines = readLines(kind, orientation);
     layout();
-    await fitToContent();
+    await fit();
   }
 
-  // Sans taille minimale, Windows empêche une fenêtre redimensionnable d'être
-  // aussi basse que le bandeau horizontal.
-  fireAndForget(getCurrentWindow().setMinSize(new LogicalSize(24, 24)));
-  // La fenêtre suit le contenu (un élément de plus, une colonne de plus...).
-  new ResizeObserver(handler(fitToContent)).observe(parts.root);
-  window.addEventListener("resize", onWindowResized);
   // Réglages changés dans la fenêtre principale (l'événement `storage` ne
   // vient que des autres fenêtres, jamais de nos propres écritures).
   window.addEventListener("storage", (event) => {
@@ -160,7 +175,6 @@ export function managePipWindow(
   });
 
   return {
-    orientation: () => orientation,
     layout,
     toggleOrientation: async () => {
       writeOrientation(kind, orientation === "vertical" ? "horizontal" : "vertical");

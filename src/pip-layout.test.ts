@@ -19,6 +19,11 @@ describe("pipPrefKey", () => {
     expect(pipPrefKey("pl", "lines-vertical")).toBe("pl-pip-lines-vertical");
     expect(pipPrefKey("pl", "position")).toBe("pl-pip-position");
   });
+
+  it("donne des clés séparées au bandeau combat", () => {
+    expect(pipPrefKey("combat", "position")).toBe("combat-pip-position");
+    expect(pipPrefKey("combat", "width")).toBe("combat-pip-width");
+  });
 });
 
 describe("isPipPref", () => {

@@ -132,7 +132,7 @@ function enableCapture(
 }
 
 /** Ce qu'on sait du clavier au moment où la touche principale est pressée. */
-interface KeyPress {
+export interface KeyPress {
   /** La touche principale (`KeyboardEvent.code`, par exemple « KeyP »). */
   code: string;
   /** Les modificateurs enfoncés, avec leur côté. */
@@ -149,7 +149,7 @@ interface KeyPress {
  * « Control+Alt+KeyP », ou avec les côtés « ControlLeft+AltRight+KeyP ».
  * Fonction pure : elle ne dépend que de ce qu'on lui donne.
  */
-function buildShortcut(press: KeyPress): string {
+export function buildShortcut(press: KeyPress): string {
   const parts: string[] = [];
   MODIFIER_FAMILIES.forEach(([generic, left, right], i) => {
     const leftDown = press.held.has(left);

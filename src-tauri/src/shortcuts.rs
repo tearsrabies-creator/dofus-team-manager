@@ -11,7 +11,7 @@
 use tauri::{AppHandle, Manager};
 
 use crate::combo::Combo;
-use crate::config::Shortcuts;
+use crate::config::{Features, Shortcuts};
 use crate::input::{self, Backend, Binding};
 use crate::navigation::Direction;
 use crate::AppState;
@@ -32,6 +32,9 @@ pub enum Action {
     TogglePause,
     /// « Combat terminé » de la séance de PL.
     PlFight,
+    /// Corriger le tour du combat en cours (▶ et ◀ du bandeau combat).
+    CombatNext,
+    CombatPrevious,
 }
 
 /// Quels raccourcis doivent être actifs en ce moment.
@@ -89,7 +92,7 @@ pub fn sync(app: &AppHandle, force: bool) -> Vec<String> {
     // est relâché à la fin de ce bloc, avant de parler au thread clavier.
     let (bindings, mut errors, distinguish_sides) = {
         let config = crate::lock(&state.config);
-        let (bindings, errors) = build_bindings(&config.shortcuts, mode);
+        let (bindings, errors) = build_bindings(&config.shortcuts, config.features, mode);
         (bindings, errors, config.advanced.distinguish_sides)
     };
     let backend = match mode {
@@ -112,9 +115,14 @@ pub fn sync(app: &AppHandle, force: bool) -> Vec<String> {
 }
 
 /// Transforme les raccourcis de la configuration en `Binding` prêts à
-/// l'emploi, en ne gardant que ceux qu'autorise `mode`. Les textes mal
-/// écrits sont signalés dans la liste d'erreurs.
-fn build_bindings(shortcuts: &Shortcuts, mode: Mode) -> (Vec<Binding>, Vec<String>) {
+/// l'emploi, en ne gardant que ceux qu'autorise `mode` et ceux des parties
+/// affichées (`features`). Les textes mal écrits sont signalés dans la liste
+/// d'erreurs.
+fn build_bindings(
+    shortcuts: &Shortcuts,
+    features: Features,
+    mode: Mode,
+) -> (Vec<Binding>, Vec<String>) {
     // La liste (texte du raccourci, action, nom affiché en cas d'erreur).
     let mut requests: Vec<(String, Action, String)> = Vec::new();
     if mode != Mode::Off {
@@ -135,11 +143,27 @@ fn build_bindings(shortcuts: &Shortcuts, mode: Mode) -> (Vec<Binding>, Vec<Strin
             Action::Cycle(Direction::Previous),
             "Fenêtre précédente".into(),
         ));
+    }
+    if mode == Mode::All && features.pl {
         requests.push((
             shortcuts.pl_fight.clone(),
             Action::PlFight,
             "Combat terminé".into(),
         ));
+    }
+    if mode == Mode::All && features.combat {
+        requests.push((
+            shortcuts.combat_next.clone(),
+            Action::CombatNext,
+            "Tour suivant".into(),
+        ));
+        requests.push((
+            shortcuts.combat_previous.clone(),
+            Action::CombatPrevious,
+            "Tour précédent".into(),
+        ));
+    }
+    if mode == Mode::All {
         // Parcourir un dictionnaire donne des paires (clé, valeur).
         for (character, text) in &shortcuts.characters {
             requests.push((
@@ -171,6 +195,33 @@ fn build_bindings(shortcuts: &Shortcuts, mode: Mode) -> (Vec<Binding>, Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ALL_FEATURES: Features = Features {
+        pl: true,
+        combat: true,
+    };
+
+    #[test]
+    fn hidden_features_have_no_shortcut() {
+        let shortcuts = Shortcuts {
+            next: String::new(),
+            previous: String::new(),
+            pl_fight: "F5".into(),
+            combat_next: "F6".into(),
+            combat_previous: "pas une touche".into(),
+            ..Default::default()
+        };
+        let (bindings, errors) = build_bindings(&shortcuts, Features::default(), Mode::All);
+        assert!(bindings.is_empty());
+        assert!(errors.is_empty()); // ni erreur pour ce qu'on ne voit plus
+        let pl_only = Features {
+            pl: true,
+            combat: false,
+        };
+        let (bindings, _) = build_bindings(&shortcuts, pl_only, Mode::All);
+        assert_eq!(bindings.len(), 1);
+        assert!(matches!(bindings[0].action, Action::PlFight));
+    }
 
     // `..Default::default()` : les champs non cités prennent leur valeur par
     // défaut (ici `false` et `None`).
@@ -218,7 +269,7 @@ mod tests {
             toggle: "Control+KeyP".into(),
             ..Default::default()
         };
-        let (bindings, errors) = build_bindings(&shortcuts, Mode::ToggleOnly);
+        let (bindings, errors) = build_bindings(&shortcuts, ALL_FEATURES, Mode::ToggleOnly);
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(bindings.len(), 1);
         assert!(matches!(bindings[0].action, Action::TogglePause));
@@ -232,11 +283,31 @@ mod tests {
             previous: String::new(),
             ..Default::default()
         };
-        let (bindings, errors) = build_bindings(&shortcuts, Mode::All);
+        let (bindings, errors) = build_bindings(&shortcuts, ALL_FEATURES, Mode::All);
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(bindings.len(), 1);
         assert!(matches!(bindings[0].action, Action::PlFight));
-        let (bindings, _) = build_bindings(&shortcuts, Mode::ToggleOnly);
+        let (bindings, _) = build_bindings(&shortcuts, ALL_FEATURES, Mode::ToggleOnly);
+        assert!(bindings.is_empty());
+    }
+
+    #[test]
+    fn combat_turn_shortcuts_only_in_all_mode() {
+        let shortcuts = Shortcuts {
+            combat_next: "Control+ArrowRight".into(),
+            combat_previous: "Control+ArrowLeft".into(),
+            next: String::new(),
+            previous: String::new(),
+            ..Default::default()
+        };
+        let (bindings, errors) = build_bindings(&shortcuts, ALL_FEATURES, Mode::All);
+        assert_eq!(errors, Vec::<String>::new());
+        assert!(matches!(bindings[0].action, Action::CombatNext));
+        assert!(matches!(bindings[1].action, Action::CombatPrevious));
+        assert_eq!(bindings[0].label, "Tour suivant");
+        assert_eq!(bindings[1].label, "Tour précédent");
+        assert_eq!(bindings.len(), 2);
+        let (bindings, _) = build_bindings(&shortcuts, ALL_FEATURES, Mode::ToggleOnly);
         assert!(bindings.is_empty());
     }
 
@@ -246,7 +317,7 @@ mod tests {
             next: "Control+Banane".into(),
             ..Default::default()
         };
-        let (_, errors) = build_bindings(&shortcuts, Mode::All);
+        let (_, errors) = build_bindings(&shortcuts, ALL_FEATURES, Mode::All);
         assert_eq!(errors.len(), 1);
     }
 }

@@ -14,7 +14,10 @@ Petit gestionnaire d'équipe multicompte pour Dofus (Windows), inspiré du modul
 - une seule instance à la fois : relancer l'application réaffiche celle qui tourne déjà ;
 - des **séances de PL** (onglet **PL**) : notez les clients (personnages d'autres joueurs) et le nombre de combats qu'ils ont payés, puis « ⚔ Combat terminé » retire un combat à chacun. Un prix par combat, modifiable à tout moment, avec un prix perso possible pour chaque client : les combats déjà payés gardent toujours leur prix. L'onglet compte l'argent encaissé, gagné et à rendre ; « ↶ Annuler » rattrape un clic de trop, ✕ retire un client en le remboursant, « Fin de session » écrit le bilan. Tout est noté dans un journal lisible (titres en couleur, un client par ligne), aussi écrit dans le fichier `pl.log` (un clic sur son nom ouvre son dossier). La séance est enregistrée à chaque action : elle survit à une fermeture ou à un plantage ;
 - un **bandeau PL**, affiché quand « PL actif » est coché, en même temps que le bandeau des comptes : ⚔✓ (combat terminé), ↶, +1 / +5 par client, ✕ (deux clics s'il reste des combats), « + client » (le bandeau prend le clavier le temps de taper le nom, puis rend la main au jeu). Il s'oriente et s'étire comme l'autre bandeau, avec ses propres réglages, et un **raccourci clavier** facultatif fait « combat terminé » ;
-- une fenêtre en quatre onglets : **Équipe** (fenêtres, groupe, raccourcis), **Bandeau** (réglages des deux bandeaux, avec un aperçu en direct), **PL** (séances de PL) et **Apparence** (thèmes) ;
+- des **plans de combat** (onglet **Combats**) : l'ordre de jeu des personnages (une classe, et un nom facultatif), puis ce que chacun doit faire à chaque tour, avec des consignes pour tous. On peut coller des notes (« Sram T1 : Guet-apens ; Brume ») pour remplir le tableau, et **partager un plan** par un code à coller dans Discord ou par un fichier `.dtmplan` ;
+- un **bandeau combat**, affiché quand « Combat en cours » est coché : les actions du personnage dont c'est le tour, à cocher au fur et à mesure, puis la suite jusqu'à votre prochain personnage. Il **suit les tours tout seul** si, dans Dofus, l'option qui passe au premier plan la fenêtre du personnage dont c'est le tour est activée sur chaque compte. ◀ ▶ (ou deux raccourcis facultatifs) corrigent le tour, ↺ recommence le combat ;
+- **seulement ce qui vous sert** : dans l'onglet Apparence, « Fonctions affichées » montre ou cache les séances de PL et les plans de combat, avec leur bandeau et leurs raccourcis. À la première installation, il n'y a que la gestion de l'équipe ;
+- une fenêtre en cinq onglets au plus : **Équipe** (fenêtres, groupe, raccourcis), **Bandeau** (réglages des bandeaux des comptes et de PL, avec un aperçu en direct), **PL** (séances de PL), **Combats** (plans de combat) et **Apparence** (fonctions affichées, thèmes) ;
 - une fenêtre sans cadre Windows qui prend juste la taille de son contenu (on la déplace en la saisissant n'importe où, hors boutons et champs), des textes d'aide qu'on peut masquer (?), un thème clair ou sombre.
 
 Ce que l'outil ne fait **pas**, volontairement : pas de connexion des comptes, pas de lecture de la mémoire du jeu, pas d'injection, pas de lecture du réseau. Il gère seulement des fenêtres Windows, comme nAiO.
@@ -47,14 +50,17 @@ L'application tient un journal des problèmes : `%LOCALAPPDATA%\com.dofusteamman
 - **Aucun appel ne peut rester bloqué** sur une fenêtre Dofus figée : on lit les titres avec `InternalGetWindowText` et on restaure une fenêtre avec `ShowWindowAsync`, qui n'attendent pas de réponse du jeu.
 - **En cas de plantage**, il ne reste rien d'ouvert : le seul objet ouvert (pour lire le nom d'un processus) est refermé aussitôt, et Windows libère seul les raccourcis, le crochet clavier et la surveillance du premier plan.
 - Le clavier est écouté sur **son propre thread** : même si l'interface est occupée, la frappe n'est jamais ralentie. Par défaut, ce sont les raccourcis Windows (`RegisterHotKey`). Avec l'option « distinguer gauche et droite », c'est un crochet clavier (`WH_KEYBOARD_LL`), installé seulement quand Dofus ou l'application est au premier plan, et qui laisse passer toutes les touches sauf nos combinaisons.
+- **Le suivi des tours de combat** ne se fie qu'au changement de fenêtre au premier plan : rien n'est lu dans le jeu et aucune touche ne lui est envoyée. Le bandeau combat ne prend jamais le focus.
 
 ## Configuration
 
-Fichier : `%APPDATA%\com.dofusteammanager.desktop\config.json` (ordre, cases cochées, chef, raccourcis, dont `plFight` pour « combat terminé »). On peut le lire et le modifier à la main, application fermée. Les fichiers des premières versions (clés en français) sont toujours relus.
+Fichier : `%APPDATA%\com.dofusteammanager.desktop\config.json` (ordre, cases cochées, chef, raccourcis, dont `plFight` pour « combat terminé », `combatNext` et `combatPrevious` pour les tours de combat ; `features`, les fonctions affichées ; `classes`, la classe de chaque personnage déjà vu). On peut le lire et le modifier à la main, application fermée. Les fichiers des premières versions (clés en français) sont toujours relus.
 
 Les préférences d'affichage (thème, aide, onglet affiché, position, orientation et nombre de colonnes / rangées de chaque bandeau, ouverture automatique du bandeau, heure dans le journal PL) sont gardées à part, dans le stockage du navigateur intégré.
 
 La séance de PL en cours est dans `pl-session.json`, à côté de `config.json` ; s'il était abîmé, il serait mis de côté (`pl-session.bad.json`) et l'application repartirait d'une séance vide. Le journal des séances est `%LOCALAPPDATA%\com.dofusteammanager.desktop\logs\pl.log`, à côté de `crash.log` : il garde toutes les séances, une entrée par action.
+
+Les plans de combat sont dans `combat-plans.json` et le combat en cours (plan, tour, actions cochées) dans `combat-session.json`, au même endroit. Un fichier abîmé est mis de côté de la même façon (`.bad.json`).
 
 Les raccourcis s'écrivent avec les noms de touches du web, séparés par `+` : des modificateurs (`Control`, `Alt`, `Shift`, `Super`, ou avec un côté : `ControlLeft`, `AltRight`, `ShiftLeft`, `MetaRight`…), puis une touche (`Tab`, `KeyP`, `Digit1`, `F2`, `ArrowRight`, `Backquote` pour la touche ²…). Exemple : `ControlLeft+Alt+KeyP`.
 
@@ -62,7 +68,7 @@ La touche est désignée par sa **position physique** (nom QWERTY) : `KeyQ` est 
 
 ## Développer
 
-Il faut [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) et les « Build Tools » C++ de Visual Studio. La version de Rust est fixée dans `src-tauri/rust-toolchain.toml` : `rustup` l'installe tout seul à la première compilation.
+Il faut [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) et les « Build Tools » C++ de Visual Studio. La version de Rust est fixée dans `src-tauri/rust-toolchain.toml` : `rustup` l'installe tout seul à la première compilation. Les outils suivent leur dernière version, sauf TypeScript, resté en 6.0 tant que `typescript-eslint` n'accepte pas la 7.
 
 ```sh
 npm install          # une seule fois : installe les outils de l'interface
@@ -76,7 +82,7 @@ En mode dev, une modification de l'interface (`src/`, `index.html`, `pip.html`) 
 Les mêmes vérifications tournent automatiquement sur GitHub à chaque envoi (`.github/workflows/checks.yml`) :
 
 ```sh
-npm run check                 # TypeScript : types, ESLint, mise en forme (Prettier)
+npm run check                 # TypeScript : numéros de version, types, ESLint, mise en forme (Prettier)
 npm test                      # TypeScript : tests automatiques (Vitest)
 npm run format                # remet en forme tout le code de l'interface
 cd src-tauri
@@ -95,7 +101,7 @@ cargo test                    # tests automatiques de la partie Rust
    git push origin v0.2.0
    ```
 
-GitHub compile alors l'installateur, le signe et crée la Release avec le fichier `latest.json` que consultent les applications installées pour se mettre à jour (`.github/workflows/release.yml`).
+GitHub vérifie alors que les trois numéros correspondent à l'étiquette et relance tous les tests ; si tout réussit, il compile l'installateur, le signe et crée la Release avec le fichier `latest.json` que consultent les applications installées pour se mettre à jour (`.github/workflows/release.yml`).
 
 **Clé de signature des mises à jour** : chaque mise à jour est signée, et l'application refuse d'installer une version qui ne l'est pas avec la bonne clé. La clé publique est dans `src-tauri/tauri.conf.json` ; la clé privée est un secret du dépôt GitHub (`TAURI_SIGNING_PRIVATE_KEY`) et reste aussi, hors du dépôt, dans `%USERPROFILE%\.tauri\dofus-team-manager.key`. **Sauvegardez ce fichier** : sans lui, plus aucune mise à jour automatique ne pourrait être publiée pour les installations existantes.
 
@@ -124,37 +130,51 @@ Le code (noms de fichiers, de variables, de fonctions) est en anglais ; les comm
 
 ### Les fichiers, dans l'ordre où les lire
 
-| Fichier                                                   | Rôle                                                                                                                               |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `src-tauri/src/navigation.rs`                             | Logique pure : lire un titre de fenêtre, trier, choisir la fenêtre suivante. Le plus simple pour commencer, avec ses tests en bas. |
-| `src-tauri/src/config.rs`                                 | Le fichier de configuration JSON (ordre, sélection, chef, raccourcis).                                                             |
-| `src-tauri/src/combo.rs`                                  | Lire une combinaison (« ControlLeft+Alt+KeyP ») et la comparer à l'état du clavier. Logique pure, testée.                          |
-| `src-tauri/src/game_windows.rs`                           | Les appels à l'API Windows sur les fenêtres (code `unsafe` isolé ici).                                                             |
-| `src-tauri/src/foreground.rs`                             | Être prévenu des changements de premier plan.                                                                                      |
-| `src-tauri/src/shortcuts.rs`                              | Les actions des raccourcis et la règle qui décide lesquels sont actifs.                                                            |
-| `src-tauri/src/input.rs`                                  | L'écoute du clavier sur son propre thread : raccourcis Windows ou crochet clavier.                                                 |
-| `src-tauri/src/clipboard.rs`                              | Écrire dans le presse-papiers (marche aussi depuis le bandeau, qui n'a jamais le focus).                                           |
-| `src-tauri/src/updater.rs`                                | La mise à jour automatique (vérification, téléchargement, installation).                                                           |
-| `src-tauri/windows/hooks.nsh`                             | Ajout à l'installateur Windows : désinstalle l'ancienne « Dofus Organizer ».                                                       |
-| `src-tauri/src/tray.rs`                                   | L'icône dans la zone de notification et son menu.                                                                                  |
-| `src-tauri/src/pl.rs`                                     | Les règles des séances de PL (lots, prix, annulation, remboursement, textes du journal). Logique pure, testée.                     |
-| `src-tauri/src/pl_store.rs`                               | La séance de PL sur le disque et le journal `pl.log`.                                                                              |
-| `src-tauri/src/crash_log.rs`                              | Le journal des problèmes (paniques, erreurs de mise à jour).                                                                       |
-| `src-tauri/src/commands.rs`                               | Les commandes appelables par l'interface.                                                                                          |
-| `src-tauri/src/lib.rs`                                    | L'état partagé, les actions, et le démarrage qui relie le tout.                                                                    |
-| `src/common.ts`                                           | Ce qui sert aux deux fenêtres : types, invitations, couronne, préférences, taille automatique.                                     |
-| `src/shortcut-field.ts`                                   | Les champs de saisie des raccourcis.                                                                                               |
-| `src/classes.ts`                                          | Les symboles de classe (images dans `public/classes/`).                                                                            |
-| `src/main.ts`                                             | La fenêtre principale : onglets, liste, glisser-déposer, invitations, raccourcis, masquage, aperçu du bandeau.                     |
-| `src/pip.ts`                                              | Le bandeau : les pseudos cliquables, sa taille qui colle au contenu.                                                               |
-| `src/pip-window.ts`                                       | La fenêtre d'un bandeau (comptes ou PL) : taille qui colle au contenu, étirement, orientation.                                     |
-| `src/pl.ts`, `src/pl-tab.ts`                              | Les séances de PL côté interface : types, montants, journal, et l'onglet PL.                                                       |
-| `src/pl-pip.ts`                                           | Le bandeau PL : clients, combat terminé, saisie d'un client.                                                                       |
-| `src/pip-layout.ts`                                       | La disposition du bandeau (orientation, colonnes / lignes), partagée avec son aperçu dans l'onglet « Bandeau ».                    |
-| `index.html`, `pip.html`, `pl-pip.html`, `src/styles.css` | La structure des trois fenêtres et leur apparence.                                                                                 |
-| `src-tauri/tauri.conf.json`                               | Réglages de Tauri (fenêtres, sécurité, installateur).                                                                              |
-| `src-tauri/capabilities/default.json`                     | Les fonctions de Tauri que l'interface a le droit d'utiliser.                                                                      |
-| `src-tauri/Cargo.toml`, `package.json`                    | Les dépendances côté Rust et côté interface.                                                                                       |
+| Fichier                                                                      | Rôle                                                                                                                               |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src-tauri/src/navigation.rs`                                                | Logique pure : lire un titre de fenêtre, trier, choisir la fenêtre suivante. Le plus simple pour commencer, avec ses tests en bas. |
+| `src-tauri/src/config.rs`                                                    | Le fichier de configuration JSON (ordre, sélection, chef, raccourcis).                                                             |
+| `src-tauri/src/combo.rs`                                                     | Lire une combinaison (« ControlLeft+Alt+KeyP ») et la comparer à l'état du clavier. Logique pure, testée.                          |
+| `src-tauri/src/game_windows.rs`                                              | Les appels à l'API Windows sur les fenêtres (code `unsafe` isolé ici).                                                             |
+| `src-tauri/src/window_list.rs`                                               | La liste des fenêtres de jeu, avec les choix de l'utilisateur (ordre, case, chef).                                                 |
+| `src-tauri/src/foreground.rs`                                                | Être prévenu des changements de premier plan.                                                                                      |
+| `src-tauri/src/shortcuts.rs`                                                 | Les actions des raccourcis et la règle qui décide lesquels sont actifs.                                                            |
+| `src-tauri/src/input.rs`                                                     | L'écoute du clavier sur son propre thread : raccourcis Windows ou crochet clavier.                                                 |
+| `src-tauri/src/clipboard.rs`                                                 | Écrire dans le presse-papiers (marche aussi depuis le bandeau, qui n'a jamais le focus).                                           |
+| `src-tauri/src/updater.rs`                                                   | La mise à jour automatique (vérification, téléchargement, installation).                                                           |
+| `src-tauri/windows/hooks.nsh`                                                | Ajout à l'installateur Windows : désinstalle l'ancienne « Dofus Organizer ».                                                       |
+| `src-tauri/src/tray.rs`                                                      | L'icône dans la zone de notification et son menu.                                                                                  |
+| `src-tauri/src/pl.rs`                                                        | Les règles des séances de PL (lots, prix, annulation, remboursement, textes du journal). Logique pure, testée.                     |
+| `src-tauri/src/pl_store.rs`                                                  | La séance de PL sur le disque et le journal `pl.log`.                                                                              |
+| `src-tauri/src/json_store.rs`                                                | Lire et écrire un fichier JSON sans risquer de l'abîmer (réglages, PL et combats).                                                 |
+| `src-tauri/src/classes.rs`                                                   | Les 19 classes, leurs noms et leurs abréviations.                                                                                  |
+| `src-tauri/src/combat.rs`                                                    | Les plans de combat et leurs modifications. Logique pure, testée.                                                                  |
+| `src-tauri/src/combat_turns.rs`                                              | Le combat en cours et la règle qui suit les tours. Logique pure, testée.                                                           |
+| `src-tauri/src/own_focus.rs`                                                 | Reconnaître les changements de fenêtre faits par l'application, qui ne sont pas des tours.                                         |
+| `src-tauri/src/combat_notes.rs`                                              | Lire des notes collées pour remplir un plan. Logique pure, testée.                                                                 |
+| `src-tauri/src/combat_share.rs`                                              | Le code et le fichier de partage d'un plan, et leur vérification. Logique pure, testée.                                            |
+| `src-tauri/src/combat_app.rs`                                                | Les actions sur les plans, l'enregistrement et le lien avec le premier plan.                                                       |
+| `src-tauri/src/crash_log.rs`                                                 | Le journal des problèmes (paniques, erreurs de mise à jour).                                                                       |
+| `src-tauri/src/commands.rs`                                                  | Les commandes appelables par l'interface.                                                                                          |
+| `src-tauri/src/lib.rs`                                                       | L'état partagé, les actions, et le démarrage qui relie le tout.                                                                    |
+| `src/common.ts`                                                              | Ce qui sert à toutes les fenêtres : types, invitations, couronne, préférences, taille automatique.                                 |
+| `src/shortcut-field.ts`                                                      | Les champs de saisie des raccourcis.                                                                                               |
+| `src/classes.ts`                                                             | Les symboles de classe (images dans `public/classes/`).                                                                            |
+| `src/main.ts`                                                                | La fenêtre principale : onglets, liste, glisser-déposer, invitations, raccourcis, masquage.                                        |
+| `src/order.ts`                                                               | L'ordre des personnages après un glisser-déposer. Logique pure, testée.                                                            |
+| `src/pip-tab.ts`, `src/look-tab.ts`                                          | Les onglets Bandeau (réglages et aperçu) et Apparence (thèmes).                                                                    |
+| `src/pip.ts`                                                                 | Le bandeau : les pseudos cliquables, sa taille qui colle au contenu.                                                               |
+| `src/pip-window.ts`                                                          | La fenêtre d'un bandeau : taille qui colle au contenu, étirement, orientation (comptes et PL).                                     |
+| `src/pl.ts`, `src/pl-tab.ts`                                                 | Les séances de PL côté interface : types, montants, journal, et l'onglet PL.                                                       |
+| `src/pl-pip.ts`                                                              | Le bandeau PL : clients, combat terminé, saisie d'un client.                                                                       |
+| `src/combat.ts`, `src/combat-tab.ts`, `src/combat-grid.ts`                   | Les plans de combat côté interface : types et calculs, l'onglet Combats, la grille des actions.                                    |
+| `src/combat-pip.ts`                                                          | Le bandeau combat : le personnage qui joue, ses actions, la suite.                                                                 |
+| `src/pip-layout.ts`                                                          | La disposition du bandeau (orientation, colonnes / lignes), partagée avec son aperçu dans l'onglet « Bandeau ».                    |
+| `index.html`, `pip.html`, `pl-pip.html`, `combat-pip.html`, `src/styles.css` | La structure des quatre fenêtres et leur apparence.                                                                                |
+| `scripts/check-version.js`                                                   | Vérifie que les trois numéros de version concordent (avant une publication).                                                       |
+| `src-tauri/tauri.conf.json`                                                  | Réglages de Tauri (fenêtres, sécurité, installateur).                                                                              |
+| `src-tauri/capabilities/default.json`                                        | Les fonctions de Tauri que l'interface a le droit d'utiliser.                                                                      |
+| `src-tauri/Cargo.toml`, `package.json`                                       | Les dépendances côté Rust et côté interface.                                                                                       |
 
 ### Notions Rust croisées dans le code
 
@@ -180,3 +200,4 @@ Tous droits réservés. Le code est visible publiquement, mais il n'est pas sous
 - **Commande chaînée** : il reste à vérifier que le chat de Dofus accepte plusieurs `/invite` séparés par `; ` dans un seul message. Sinon, on changera `INVITE_SEPARATOR` dans `src/common.ts`, ou le fonctionnement du bouton.
 - **Format des titres** : la détection suppose des titres comme `Perso - Classe - Version - Release`. Le numéro de version n'est jamais lu, donc une 3.10 ou une bêta passent sans changement. Si Dofus change le format lui-même, il faut ajuster `parse_title` dans `navigation.rs`.
 - **Conflits de touches** : quand Dofus est au premier plan, un raccourci enregistré n'arrive plus au jeu. Choisissez des combinaisons que vous n'utilisez pas dans Dofus, ou coupez-les avec l'interrupteur.
+- **Suivi des tours de combat** : il n'a été essayé qu'avec des fenêtres simulées, il reste à le confirmer en combat. Deux limites connues : si vous affichez vous-même la fenêtre d'un personnage qui a déjà joué, le tour avance à tort (◀ corrige) ; s'il ne vous reste qu'un personnage en vie, sa fenêtre reste au premier plan et rien ne signale le tour suivant (▶).

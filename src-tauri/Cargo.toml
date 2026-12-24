@@ -37,7 +37,7 @@ serde_json = "1"
 # du système Windows (lister les fenêtres, les mettre au premier plan...).
 # Elle est découpée en « features » : on n'active que les morceaux utilisés,
 # ce qui accélère la compilation. L'application ne vise que Windows.
-windows = { version = "0.61", features = [
+windows = { version = "0.101", features = [
   "Win32_Foundation",                 # types de base : HWND, BOOL, HANDLE...
   "Win32_UI_WindowsAndMessaging",     # EnumWindows, SetForegroundWindow...
   "Win32_System_Threading",           # OpenProcess, nom de l'exécutable d'un processus
@@ -56,6 +56,13 @@ tauri-plugin-updater = "2"
 # Plugin officiel « instance unique » : relancer l'application réaffiche
 # celle qui tourne déjà au lieu d'en démarrer une deuxième.
 tauri-plugin-single-instance = "2"
+# Partager un plan de combat : compresser, puis écrire en lettres et chiffres.
+flate2 = "1"
+base64 = "0.23"
+# La boîte « Enregistrer sous » de Windows. Pas le plugin de Tauri
+# (tauri-plugin-dialog) : il remplace `confirm()` dans les pages par une
+# version qui n'attend pas la réponse.
+rfd = { version = "0.18", default-features = false }
 
 # Réglages de la version finale (`npm run tauri build`) : un exécutable plus
 # petit et plus rapide, au prix d'une compilation plus longue.

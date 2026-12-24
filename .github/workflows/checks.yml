@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Lancé aussi par release.yml, avant de publier une version.
+  workflow_call:
 
 jobs:
   checks:
@@ -20,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - name: TypeScript — types, ESLint, Prettier
+      - name: TypeScript — version, types, ESLint, Prettier
         run: npm run check
       - name: TypeScript — tests
         run: npm test

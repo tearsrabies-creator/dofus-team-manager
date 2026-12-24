@@ -1,5 +1,5 @@
 /*
-  Le style des deux fenêtres (principale et bandeau).
+  Le style de toutes les fenêtres (principale et bandeaux).
 
   Les couleurs sont définies une seule fois sous forme de variables (--nom).
   Chaque palette (data-palette) existe en version jour (data-theme="light")
@@ -636,7 +636,7 @@ button.tab[aria-selected="true"] {
 /* --- Onglet Bandeau --- */
 
 /* Le cadre de l'aperçu : il ne fait pas élargir la fenêtre (même astuce que
-   pour l'aide) ; un aperçu trop grand y est réduit (voir main.ts). */
+   pour l'aide) ; un aperçu trop grand y est réduit (voir pip-tab.ts). */
 .pip-preview-frame {
   width: 0;
   min-width: 100%;
@@ -1340,4 +1340,410 @@ button.link:hover {
 
 .pip-kind span {
   color: var(--text-muted);
+}
+
+/* --- Onglet Combats --- */
+
+/* Orange : mes personnages ; bleu : ceux des coéquipiers. Comme pour le
+   journal du PL, une version jour et une version nuit. */
+:root {
+  --mine: #b04f00;
+  --ally: #1565c0;
+}
+
+[data-theme="dark"] {
+  --mine: #f0a050;
+  --ally: #7ab4f0;
+}
+
+/* La grille a besoin de place : la fenêtre s'élargit avec cet onglet. */
+.main.wide {
+  width: 860px;
+}
+
+/* `hidden` l'emporte sur les `display` ci-dessous. */
+#tab-combat [hidden] {
+  display: none;
+}
+
+.combat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Même astuce que `.help` : ces textes n'élargissent pas la fenêtre. */
+.combat-error,
+.combat-intro,
+.combat-example,
+.combat-preview,
+.combat-result,
+.combat-unreadable {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.combat-error,
+.combat-unreadable,
+.combat-preview.error {
+  color: var(--error);
+}
+
+.combat-unreadable ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.combat-start {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.combat-start button {
+  flex: 1;
+  padding: 12px;
+}
+
+.combat-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.combat-active {
+  margin: 10px 0 0;
+}
+
+.combat-result:not(:empty) {
+  margin-top: 6px;
+}
+
+.combat-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.combat-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#tab-combat input[type="text"],
+#tab-combat select,
+#tab-combat textarea {
+  font: inherit;
+  color: inherit;
+  padding: 3px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+#tab-combat .combat-panel textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+#combat-plan-list,
+#combat-rename {
+  width: 16em;
+}
+
+/* Un rôle : le symbole de sa classe et son nom (titres de la grille,
+   bandeau combat, aperçu d'un plan reçu). */
+.role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.role .class-badge {
+  width: 20px;
+  height: 20px;
+}
+
+.role-name {
+  overflow: hidden;
+  max-width: 11em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role.mine,
+.role-chip.mine {
+  color: var(--mine);
+}
+
+.role.ally,
+.role-chip.ally {
+  color: var(--ally);
+}
+
+.combat-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#combat-roles {
+  margin-bottom: 8px;
+}
+
+.role-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 4px;
+  background: var(--surface);
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+}
+
+#tab-combat .role-chip input {
+  width: 8em;
+}
+
+#tab-combat .role-chip select {
+  width: 7.5em;
+}
+
+.role-chip.dragging {
+  opacity: 0.5;
+}
+
+/* Le trait qui montre où ira la vignette qu'on glisse. */
+.role-chip.drop-before::before,
+.role-chip.drop-after::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.role-chip.drop-before::before {
+  left: -7px;
+}
+
+.role-chip.drop-after::after {
+  right: -7px;
+}
+
+.combat-classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.combat-classes button {
+  padding: 3px;
+}
+
+.combat-grid-frame {
+  overflow-x: auto;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.combat-grid {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.combat-grid th,
+.combat-grid td {
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+
+.combat-grid thead th {
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.combat-grid tbody th {
+  padding: 4px 8px;
+  color: var(--text-muted);
+  vertical-align: top;
+}
+
+.combat-grid td {
+  min-width: 9em;
+  height: 1px; /* laisse la case de texte remplir toute la hauteur */
+  vertical-align: top;
+}
+
+/* La case grandit avec son texte (`field-sizing`), une ligne par action. */
+#tab-combat .combat-grid textarea {
+  display: block;
+  field-sizing: content;
+  width: 100%;
+  min-height: 1.4em;
+  height: 100%;
+  padding: 3px 5px;
+  border-color: transparent;
+  background: transparent;
+  resize: none;
+}
+
+/* La case du personnage dont c'est le tour. */
+.combat-grid td.current {
+  background: var(--active);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* --- Bandeau combat --- */
+
+/* Sa largeur se règle en l'étirant ; sa hauteur suit le contenu, qui défile
+   s'il est vraiment trop long (combat-pip.ts). */
+.combat-pip {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.combat-pip header {
+  gap: 4px;
+}
+
+.combat-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combat-pip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.combat-pip p {
+  margin: 0;
+  white-space: pre-line; /* une action par ligne */
+}
+
+.combat-note {
+  color: var(--text-muted);
+}
+
+.combat-note.error {
+  color: var(--error);
+}
+
+.combat-everyone {
+  padding: 4px 8px;
+  background: var(--active);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* Le rôle qui joue. */
+.combat-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 2px solid var(--ally);
+  border-radius: 8px;
+}
+
+.combat-now.mine {
+  border-color: var(--mine);
+}
+
+.combat-now-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ally);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.combat-now.mine .combat-now-title {
+  color: var(--mine);
+}
+
+.combat-now-title .class-badge {
+  width: 34px;
+  height: 34px;
+}
+
+.combat-you {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+/* Une action à cocher : toute la ligne se clique. */
+button.combat-action {
+  display: flex;
+  gap: 6px;
+  padding: 3px 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+button.combat-action:hover {
+  background: var(--active);
+}
+
+button.combat-action::before {
+  content: "☐";
+}
+
+button.combat-action[aria-checked="true"] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+button.combat-action[aria-checked="true"]::before {
+  content: "☑";
+}
+
+/* La suite. */
+.combat-next {
+  padding: 0 4px;
+}
+
+.combat-next .role {
+  vertical-align: middle;
+}
+
+.combat-next-actions {
+  padding-left: 24px;
+}
+
+/* Le choix du bandeau à régler disparaît quand il n'y en a qu'un. */
+.pip-kind[hidden] {
+  display: none;
 }

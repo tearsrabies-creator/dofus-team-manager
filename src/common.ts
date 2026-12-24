@@ -1,5 +1,5 @@
-// Ce qui sert aux deux fenêtres de l'application : la fenêtre principale
-// (main.ts) et le bandeau (pip.ts). Chacune importe ce dont elle a besoin
+// Ce qui sert à toutes les fenêtres de l'application : la fenêtre principale
+// (main.ts) et les bandeaux. Chacune importe ce dont elle a besoin
 // avec `import { ... } from "./common"`.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -7,7 +7,7 @@ import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { currentMonitor, getCurrentWindow, Window } from "@tauri-apps/api/window";
 // Import croisé avec pip-layout.ts, sans risque : seules des fonctions sont
 // utilisées, et jamais pendant le chargement des modules.
-import { pipPrefKey, type PipKind } from "./pip-layout";
+import { pipPrefKey, type AnyPip } from "./pip-layout";
 import { fitWithin, keepInside, resizeWindow, Size, toCss, toPhysical } from "./sizing";
 
 // ---------------------------------------------------------------------------
@@ -81,6 +81,18 @@ export function handler<A extends unknown[]>(
 // Petits éléments d'interface partagés
 // ---------------------------------------------------------------------------
 
+/**
+ * Raccourci pour trouver un élément de la page par son id. Le `!` dit à
+ * TypeScript « je sais qu'il existe » (il est dans le fichier HTML).
+ */
+export const el = (id: string) => document.getElementById(id)!;
+
+/** Montre un message dans `element` pendant deux secondes. */
+export function showBriefly(element: HTMLElement, text: string): void {
+  element.textContent = text;
+  setTimeout(() => (element.textContent = ""), 2000);
+}
+
 /** Petit bouton avec un symbole, un libellé au survol et une action. */
 export function iconButton(text: string, label: string, action: () => void): HTMLButtonElement {
   const button = document.createElement("button");
@@ -93,7 +105,7 @@ export function iconButton(text: string, label: string, action: () => void): HTM
   return button;
 }
 
-/** Le bouton ⏸ / ▶ (des deux fenêtres) montre si les raccourcis sont actifs ou coupés. */
+/** Le bouton ⏸ / ▶ (fenêtre principale et bandeau) montre si les raccourcis sont actifs ou coupés. */
 export function renderPauseButton(button: HTMLElement, paused: boolean): void {
   button.textContent = paused ? "▶" : "⏸";
   const label = paused ? "Raccourcis coupés : cliquer pour les réactiver" : "Couper les raccourcis";
@@ -104,7 +116,7 @@ export function renderPauseButton(button: HTMLElement, paused: boolean): void {
 
 // ---------------------------------------------------------------------------
 // Types : ils décrivent la forme des données envoyées par Rust. Ils doivent
-// correspondre aux structures `GameWindow` (lib.rs) et `Config` (config.rs).
+// correspondre aux structures `GameWindow` (window_list.rs) et `Config` (config.rs).
 // `string | null` veut dire « un texte, ou rien » (le `Option` de Rust).
 // `export` rend l'élément utilisable depuis les autres fichiers.
 // ---------------------------------------------------------------------------
@@ -129,6 +141,9 @@ export interface Shortcuts {
   characters: Record<string, string>;
   // « Combat terminé » d'une séance de PL (vide : pas de raccourci).
   plFight: string;
+  // Tour suivant / précédent d'un combat (vides : pas de raccourci).
+  combatNext: string;
+  combatPrevious: string;
 }
 
 export interface Config {
@@ -142,6 +157,10 @@ export interface Config {
     // Chercher les nouvelles versions au lancement (désactivé par défaut).
     autoUpdate: boolean;
   };
+  // La classe de chaque personnage déjà vu (« xelor »...), retenue par Rust.
+  classes: Record<string, string>;
+  // Les parties facultatives affichées (onglet Apparence).
+  features: { pl: boolean; combat: boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -250,7 +269,7 @@ export function copyText(text: string): Promise<void> {
 // Préférences d'affichage
 //
 // Elles sont rangées dans le `localStorage` du navigateur intégré : un petit
-// espace de stockage clé → texte, partagé par les deux fenêtres et conservé
+// espace de stockage clé → texte, partagé par toutes les fenêtres et conservé
 // entre deux lancements. Il peut être indisponible : on entoure donc chaque
 // accès d'un `try / catch` (« essayer / en cas d'erreur »), et l'application
 // fonctionne quand même avec les valeurs par défaut.
@@ -429,7 +448,7 @@ export async function moveBackOnScreen() {
 }
 
 /** Les fenêtres, retrouvées par leur nom (« label » dans tauri.conf.json). */
-export const mainWindow = () => Window.getByLabel("main");
+const mainWindow = () => Window.getByLabel("main");
 export const pipWindow = () => Window.getByLabel("pip");
 
 /**
@@ -448,10 +467,10 @@ export async function restoreMain({ hidePip = true } = {}) {
 
 /**
  * Place un bandeau là où l'utilisateur l'avait laissé, ou par défaut dans le
- * coin en haut à droite de l'écran (le bandeau PL un peu plus bas, pour ne
- * pas cacher celui des comptes). Appelée par le bandeau lui-même.
+ * coin en haut à droite de l'écran (les bandeaux PL et combat plus bas, pour
+ * ne pas cacher celui des comptes). Appelée par le bandeau lui-même.
  */
-export async function placePip(kind: PipKind): Promise<void> {
+export async function placePip(kind: AnyPip): Promise<void> {
   const pip = getCurrentWindow();
   const key = pipPrefKey(kind, "position");
   const saved = savedPipPosition(key);
@@ -463,7 +482,8 @@ export async function placePip(kind: PipKind): Promise<void> {
       // Ici on travaille en pixels « physiques » (les vrais pixels de l'écran).
       const size = await pip.outerSize();
       const margin = Math.round(16 * monitor.scaleFactor);
-      const below = kind === "pl" ? Math.round(60 * monitor.scaleFactor) : 0;
+      const offset = { team: 0, pl: 60, combat: 120 }[kind];
+      const below = Math.round(offset * monitor.scaleFactor);
       await pip.setPosition(
         new PhysicalPosition(
           monitor.position.x + monitor.size.width - size.width - margin,

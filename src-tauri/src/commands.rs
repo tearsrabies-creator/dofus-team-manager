@@ -19,9 +19,14 @@ use std::os::windows::process::CommandExt;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::combat_app::{CombatAction, CombatReply, CombatState};
+use crate::combat_share::SharedPlan;
 use crate::config::Config;
 use crate::pl::{PlAction, Session};
-use crate::{clipboard, game_windows, shortcuts, updater, AppState, GameWindow};
+use crate::{
+    clipboard, combat, combat_app, combat_share, game_windows, shortcuts, updater, window_list,
+    AppState,
+};
 
 /// Note une erreur de l'interface dans le journal des problèmes
 /// (`crash_log.rs`), qui sinon ne voit que les erreurs du code Rust.
@@ -32,8 +37,8 @@ pub fn log_error(message: String) {
 
 /// Liste les fenêtres de jeu pour l'affichage.
 #[tauri::command]
-pub fn list_windows(state: State<AppState>) -> Vec<GameWindow> {
-    crate::collect_game_windows(&state)
+pub fn list_windows(state: State<AppState>) -> Vec<window_list::GameWindow> {
+    window_list::collect(&state)
 }
 
 /// Rend la configuration actuelle.
@@ -51,18 +56,28 @@ pub fn save_config(
     config: Config,
 ) -> Result<Vec<String>, String> {
     config.save(&state.config_path)?;
+    let features = config.features;
     let auto_update = config.advanced.auto_update;
-    *crate::lock(&state.config) = config;
+    // `replace` met la nouvelle configuration en place et rend l'ancienne.
+    let before = std::mem::replace(&mut *crate::lock(&state.config), config);
+    // Une partie qu'on vient de cacher s'arrête : son bandeau se ferme, et les
+    // tours ne sont plus suivis. Ses données restent.
+    if !features.pl && crate::lock(&state.pl).active {
+        crate::pl_apply(&app, PlAction::SetActive { active: false })?;
+    }
+    if !features.combat && crate::lock(&state.combat).fight.active {
+        combat_app::apply(&app, CombatAction::SetActive { active: false })?;
+    }
     // Si la mise à jour automatique vient d'être activée, on vérifie tout de
-    // suite plutôt qu'au prochain lancement (sans effet si elle est coupée).
-    if auto_update {
+    // suite plutôt qu'au prochain lancement.
+    if auto_update && !before.advanced.auto_update {
         updater::check_in_background(&app);
     }
     Ok(shortcuts::sync(&app, true))
 }
 
 /// Donne la couronne à `character` (ou la retire avec `None`), depuis la
-/// fenêtre principale ou le bandeau. Prévient ensuite les deux fenêtres
+/// fenêtre principale ou le bandeau. Prévient ensuite les fenêtres
 /// (`config-changed`) : chacune relit la configuration, et aucune ne risque
 /// d'écraser ce choix avec une copie dépassée.
 #[tauri::command]
@@ -110,8 +125,8 @@ pub fn is_paused(state: State<AppState>) -> bool {
 
 /// Met une fenêtre de jeu au premier plan (clic sur un pseudo du bandeau).
 #[tauri::command]
-pub fn activate_window(id: isize) -> Result<(), String> {
-    game_windows::activate(id)
+pub fn activate_window(state: State<AppState>, id: isize) -> Result<(), String> {
+    crate::activate_from_app(&state, id)
 }
 
 /// Range les boutons des fenêtres Dofus dans la barre des tâches, dans
@@ -122,10 +137,7 @@ pub fn activate_window(id: isize) -> Result<(), String> {
 /// l'interface reste réactive en attendant la réponse.
 #[tauri::command]
 pub async fn reorder_taskbar(state: State<'_, AppState>) -> Result<(), String> {
-    let ids: Vec<isize> = crate::collect_game_windows(&state)
-        .iter()
-        .map(GameWindow::id)
-        .collect();
+    let ids: Vec<isize> = window_list::collect(&state).iter().map(|w| w.id).collect();
     tauri::async_runtime::spawn_blocking(move || game_windows::reorder_taskbar(&ids))
         .await
         .map_err(|e| e.to_string())?
@@ -211,17 +223,64 @@ pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(
         let previous = crate::lock(&state.pl_input_return).take();
         let bandeau = window.hwnd().map_or(0, |hwnd| hwnd.0 as isize);
         if let Some(id) = focus_to_restore(game_windows::foreground(), bandeau, previous) {
-            let _ = game_windows::activate(id);
+            let _ = crate::activate_from_app(&state, id);
         }
     }
     Ok(())
 }
 
-/// L'argument de l'Explorateur qui sélectionne un fichier :
-/// `/select,"C:\...\pl.log"`. Les guillemets entourent le chemin seul :
-/// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
-/// ce que Rust ferait de lui-même si le chemin contient une espace (nom
-/// d'utilisateur Windows « Jean Dupont »...).
+/// Les plans de combat et le combat en cours (au démarrage de chaque fenêtre).
+#[tauri::command]
+pub fn combat_state(app: AppHandle) -> CombatState {
+    combat_app::state(&app)
+}
+
+/// Une action sur les plans ou le combat (voir `combat_app.rs`).
+#[tauri::command]
+pub fn combat_apply(app: AppHandle, action: CombatAction) -> Result<CombatReply, String> {
+    combat_app::apply(&app, action)
+}
+
+/// Le code d'un plan, à coller dans Discord.
+#[tauri::command]
+pub fn combat_code(state: State<AppState>, plan_id: u64) -> Result<String, String> {
+    let combat = crate::lock(&state.combat);
+    combat_share::to_code(combat.book.plan(plan_id).ok_or(combat::UNKNOWN_PLAN)?)
+}
+
+/// Lit un code ou un fichier reçu, sans rien ajouter : pour l'aperçu.
+#[tauri::command]
+pub fn combat_preview(text: String) -> Result<SharedPlan, String> {
+    combat_share::read(&text)
+}
+
+/// Enregistre un plan dans un fichier choisi par l'utilisateur. Rend `false`
+/// s'il a annulé. Commande `async` : elle attend la réponse de l'utilisateur
+/// sur un autre thread, sans figer l'application.
+#[tauri::command]
+pub async fn combat_save_file(app: AppHandle, plan_id: u64) -> Result<bool, String> {
+    let (name, text) = {
+        let state = app.state::<AppState>();
+        let combat = crate::lock(&state.combat);
+        let plan = combat.book.plan(plan_id).ok_or(combat::UNKNOWN_PLAN)?;
+        (
+            combat_app::file_name(&plan.name),
+            combat_share::to_file(plan)?,
+        )
+    };
+    let mut dialog = rfd::FileDialog::new()
+        .add_filter("Plan de combat", &["dtmplan"])
+        .set_file_name(name);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    let Some(path) = dialog.save_file() else {
+        return Ok(false);
+    };
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 /// À la fin d'une saisie dans le bandeau PL : la fenêtre à qui rendre le
 /// focus. Si le bandeau l'a encore (Entrée, Échap), c'est la fenêtre d'avant
 /// (Dofus, en général). Si l'utilisateur a cliqué ailleurs, Windows a déjà
@@ -234,6 +293,11 @@ fn focus_to_restore(foreground: isize, bandeau: isize, previous: Option<isize>) 
     }
 }
 
+/// L'argument de l'Explorateur qui sélectionne un fichier :
+/// `/select,"C:\...\pl.log"`. Les guillemets entourent le chemin seul :
+/// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
+/// ce que Rust ferait de lui-même si le chemin contient une espace (nom
+/// d'utilisateur Windows « Jean Dupont »...).
 fn explorer_select_arg(path: &std::path::Path) -> String {
     format!("/select,\"{}\"", path.display())
 }

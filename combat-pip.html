@@ -1,0 +1,58 @@
+<!doctype html>
+<!--
+  Le bandeau combat : une petite fenêtre sans bordure, toujours au-dessus des
+  autres, avec ce que doit faire le personnage dont c'est le tour, puis la
+  suite. Sa logique est dans src/combat-pip.ts. Comme les autres bandeaux,
+  elle est « non activable » : un clic agit sans retirer le focus au jeu.
+-->
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dofus Team Manager — bandeau combat</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/combat-pip.ts" defer></script>
+  </head>
+
+  <body>
+    <div id="root" class="pip combat-pip" data-tauri-drag-region="deep">
+      <header>
+        <span class="grip" title="Déplacer le bandeau combat. Étirer un côté change sa largeur"
+          >⠿</span
+        >
+        <span class="combat-title"><b id="plan-name"></b><span id="turn"></span></span>
+        <button
+          id="previous-button"
+          class="small"
+          type="button"
+          title="Tour précédent"
+          aria-label="Tour précédent"
+        >
+          ◀
+        </button>
+        <button
+          id="next-button"
+          class="small"
+          type="button"
+          title="Tour suivant"
+          aria-label="Tour suivant"
+        >
+          ▶
+        </button>
+        <button id="restart-button" class="small" type="button">↺</button>
+        <button
+          id="end-button"
+          class="small"
+          type="button"
+          title="Fin du combat (cache ce bandeau)"
+          aria-label="Fin du combat"
+        >
+          ✕
+        </button>
+      </header>
+      <!-- `data-tauri-drag-region="false"` : sa barre de défilement se saisit à
+           la souris (sinon on déplacerait le bandeau). -->
+      <div id="content" class="combat-pip-content" data-tauri-drag-region="false"></div>
+    </div>
+  </body>
+</html>

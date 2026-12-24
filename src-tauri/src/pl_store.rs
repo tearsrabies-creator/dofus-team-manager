@@ -10,45 +10,22 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 
+use crate::json_store;
 use crate::pl::{Entry, Session};
 
-/// Lit la séance enregistrée. Fichier absent : séance vide. Fichier
-/// illisible : il est mis de côté (`pl-session.bad.json`, pour pouvoir le
-/// récupérer à la main) et on repart d'une séance vide plutôt que de bloquer
-/// le démarrage.
+/// Lit la séance enregistrée (voir `json_store::load` : un fichier abîmé est
+/// mis de côté dans `pl-session.bad.json`).
 pub fn load(path: &Path) -> Session {
-    let parsed = match fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),
-        // Pas encore de séance enregistrée : rien à mettre de côté.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Session::default();
-        }
-        // Illisible (pas du texte UTF-8...) : à mettre de côté aussi, sinon
-        // le prochain enregistrement l'écraserait.
-        Err(error) => Err(error.to_string()),
-    };
-    parsed.unwrap_or_else(|error| {
-        crate::crash_log::write(&format!("Séance de PL illisible, mise de côté : {error}"));
-        let _ = fs::rename(path, path.with_file_name("pl-session.bad.json"));
-        Session::default()
-    })
+    json_store::load(path)
 }
 
-/// Enregistre la séance. On écrit d'abord un fichier temporaire, puis on le
-/// renomme : un plantage pendant l'écriture laisse l'ancien fichier intact
-/// au lieu d'un fichier à moitié écrit.
+/// Enregistre la séance.
 ///
 /// # Errors
 ///
 /// Le message de l'erreur d'écriture.
 pub fn save(session: &Session, path: &Path) -> Result<(), String> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-    }
-    let text = serde_json::to_string_pretty(session).map_err(|e| e.to_string())?;
-    let temp = path.with_extension("json.tmp");
-    fs::write(&temp, text).map_err(|e| e.to_string())?;
-    fs::rename(&temp, path).map_err(|e| e.to_string())
+    json_store::save(session, path)
 }
 
 /// Le texte d'une entrée dans `pl.log` : la date, le titre et le détail sur

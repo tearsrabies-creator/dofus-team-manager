@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Droits accordés à l'interface (fenêtre principale et bandeaux). Nos propres commandes (lib.rs) sont toujours autorisées ; on liste ici les fonctions de Tauri utilisées depuis le TypeScript, en plus de celles de base.",
-  "windows": ["main", "pip", "pl-pip"],
+  "windows": ["main", "pip", "pl-pip", "combat-pip"],
   "permissions": [
     "core:default",
     "core:window:allow-set-size",
@@ -14,6 +14,7 @@
     "core:window:allow-hide",
     "core:window:allow-set-focus",
     "core:window:allow-close",
+    "core:window:allow-destroy",
     "core:window:allow-start-dragging",
     "core:window:allow-set-focusable"
   ]

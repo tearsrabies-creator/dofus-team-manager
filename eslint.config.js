@@ -23,10 +23,10 @@ export default tseslint.config(
       },
     },
   },
-  // Les fichiers de configuration (comme celui-ci) ne font pas partie du
+  // Les fichiers de configuration (comme celui-ci) et les scripts ne font pas partie du
   // projet TypeScript : on ne leur applique pas les règles typées.
   {
-    files: ["*.config.js", "*.config.ts"],
+    files: ["*.config.js", "*.config.ts", "scripts/*.js"],
     ...tseslint.configs.disableTypeChecked,
   },
 );

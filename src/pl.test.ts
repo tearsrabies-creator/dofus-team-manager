@@ -89,11 +89,17 @@ describe("splitShortcutErrors", () => {
     expect(splitShortcutErrors(errors)).toEqual({
       team: [errors[0], errors[3]],
       pl: [errors[1], errors[2]],
+      combat: [],
     });
+  });
+
+  it("met à part les erreurs des raccourcis de tour", () => {
+    const errors = ["Tour suivant : x", "Tour précédent : y"];
+    expect(splitShortcutErrors(errors)).toEqual({ team: [], pl: [], combat: errors });
   });
 
   it("ne confond pas un personnage dont le nom commence pareil", () => {
     const errors = ["Combat terminéBis : touche inconnue"];
-    expect(splitShortcutErrors(errors)).toEqual({ team: errors, pl: [] });
+    expect(splitShortcutErrors(errors)).toEqual({ team: errors, pl: [], combat: [] });
   });
 });

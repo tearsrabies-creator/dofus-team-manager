@@ -107,6 +107,14 @@ pub fn is_allowed_foreground(id: isize) -> bool {
     pid == unsafe { GetCurrentProcessId() } || is_dofus_client(pid)
 }
 
+/// Le titre de la fenêtre `id` si elle appartient à un client Dofus (et pas à
+/// l'application, dont le nom commence aussi par « dofus »).
+pub fn dofus_title(id: isize) -> Option<String> {
+    let hwnd = HWND(id as *mut _);
+    let pid = process_of(hwnd);
+    (pid != unsafe { GetCurrentProcessId() } && is_dofus_client(pid)).then(|| title_of(hwnd))
+}
+
 /// La pause entre deux demandes à la barre des tâches (voir `reorder_taskbar`).
 const TASKBAR_STEP_DELAY: std::time::Duration = std::time::Duration::from_millis(150);
 

@@ -1,5 +1,5 @@
 // La disposition du bandeau, partagée par le bandeau lui-même (pip.ts) et par
-// son aperçu dans l'onglet « Bandeau » de la fenêtre principale (main.ts) :
+// son aperçu dans l'onglet « Bandeau » de la fenêtre principale (pip-tab.ts) :
 // les deux utilisent le même code et le même CSS, l'aperçu est donc fidèle.
 //
 // Le bandeau est horizontal ou vertical, et ses pseudos sont répartis sur un
@@ -11,8 +11,9 @@
 // et les boutons se rangent dans la place qu'ils laissent.
 //
 // Orientation et nombre de lignes sont des préférences (common.ts),
-// partagées par les deux fenêtres : quand l'une les change, l'autre reçoit
-// l'événement `storage` du navigateur et se met à jour (voir isPipPref).
+// partagées par toutes les fenêtres : quand l'une les change, les autres
+// reçoivent l'événement `storage` du navigateur et se mettent à jour (voir
+// isPipPref).
 
 import { invoke } from "@tauri-apps/api/core";
 import { classBadge } from "./classes";
@@ -30,20 +31,26 @@ export type PipParts = { root: HTMLElement; characters: HTMLElement; tools: HTML
 // ---------------------------------------------------------------------------
 
 /**
- * Les deux bandeaux : celui des comptes (`team`, le bandeau d'origine) et
+ * Les bandeaux à colonnes ou rangées : celui des comptes (`team`, le bandeau d'origine) et
  * celui des séances de PL (`pl`). Chacun a ses propres préférences.
  */
 export type PipKind = "team" | "pl";
 
-type PipPrefName = "orientation" | "position" | `lines-${Orientation}`;
+/**
+ * Tous les bandeaux. Celui des combats a une disposition à lui
+ * (combat-pip.ts) : ni orientation, ni colonnes, mais une largeur.
+ */
+export type AnyPip = PipKind | "combat";
+
+type PipPrefName = "orientation" | "position" | "width" | `lines-${Orientation}`;
 
 /**
  * Le nom d'une préférence d'un bandeau. Le bandeau des comptes garde les
  * noms d'origine (« pip-orientation »...) pour que personne ne perde sa
- * disposition ; ceux du bandeau PL commencent par « pl- ».
+ * disposition ; les autres commencent par « pl- » ou « combat- ».
  */
-export function pipPrefKey(kind: PipKind, name: PipPrefName): string {
-  return `${kind === "pl" ? "pl-" : ""}pip-${name}`;
+export function pipPrefKey(kind: AnyPip, name: PipPrefName): string {
+  return `${kind === "team" ? "" : `${kind}-`}pip-${name}`;
 }
 
 export function readOrientation(kind: PipKind): Orientation {

@@ -7,6 +7,7 @@ import { listen } from "@tauri-apps/api/event";
 import {
   applyTheme,
   copyInvites,
+  el,
   fireAndForget,
   GameWindow,
   handler,
@@ -25,14 +26,14 @@ import { managePipWindow, PipWindow } from "./pip-window";
 const REFRESH_INTERVAL_MS = 1500;
 
 const parts: PipParts = {
-  root: document.getElementById("root")!,
-  characters: document.getElementById("characters")!,
-  tools: document.getElementById("tools")!,
+  root: el("root"),
+  characters: el("characters"),
+  tools: el("tools"),
 };
-const inviteButton = document.getElementById("invite-button") as HTMLButtonElement;
-const reorderButton = document.getElementById("reorder-button")!;
-const pauseButton = document.getElementById("pause-button")!;
-const orientationButton = document.getElementById("orientation-button")!;
+const inviteButton = el("invite-button") as HTMLButtonElement;
+const reorderButton = el("reorder-button");
+const pauseButton = el("pause-button");
+const orientationButton = el("orientation-button");
 let lastRendered = "";
 // La dernière liste reçue, pour calculer la commande d'invitation au clic.
 let windows: GameWindow[] = [];
@@ -122,10 +123,10 @@ async function start(): Promise<void> {
   // `detail === 2` : deuxième clic rapide. On écoute `mousedown` car le
   // premier clic lance le déplacement de la fenêtre, et l'événement
   // `dblclick` n'arriverait pas toujours.
-  document.getElementById("grip")!.addEventListener("mousedown", (event) => {
+  el("grip").addEventListener("mousedown", (event) => {
     if (event.detail === 2) fireAndForget(pipWindow.resetLines());
   });
-  document.getElementById("restore-button")!.addEventListener(
+  el("restore-button").addEventListener(
     "click",
     handler(() => restoreMain()),
   );
