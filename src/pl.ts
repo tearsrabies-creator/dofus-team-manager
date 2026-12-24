@@ -128,15 +128,25 @@ export function combats(n: number): string {
  * « nom de l'action : ».
  */
 const PL_FIGHT_ERROR_PREFIX = "Combat terminé : ";
+/** De même pour les raccourcis de tour des plans de combat. */
+const COMBAT_ERROR_PREFIXES = ["Tour suivant : ", "Tour précédent : "];
 
 /**
- * Sépare les problèmes du raccourci « combat terminé », affichés dans
- * l'onglet PL, des autres, affichés dans l'onglet Équipe.
+ * Range les problèmes de raccourcis par onglet : « combat terminé » dans
+ * l'onglet PL, les tours dans l'onglet Combats, les autres dans l'onglet
+ * Équipe.
  */
-export function splitShortcutErrors(errors: string[]): { team: string[]; pl: string[] } {
+export function splitShortcutErrors(errors: string[]): {
+  team: string[];
+  pl: string[];
+  combat: string[];
+} {
+  const isPl = (text: string) => text.startsWith(PL_FIGHT_ERROR_PREFIX);
+  const isCombat = (text: string) => COMBAT_ERROR_PREFIXES.some((p) => text.startsWith(p));
   return {
-    team: errors.filter((text) => !text.startsWith(PL_FIGHT_ERROR_PREFIX)),
-    pl: errors.filter((text) => text.startsWith(PL_FIGHT_ERROR_PREFIX)),
+    team: errors.filter((text) => !isPl(text) && !isCombat(text)),
+    pl: errors.filter(isPl),
+    combat: errors.filter(isCombat),
   };
 }
 

@@ -16,6 +16,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { classBadge } from "./classes";
+import { applyCombatWidth, refreshCombat, startCombatTab } from "./combat-tab";
 import {
   applyTheme,
   Config,
@@ -107,6 +108,8 @@ async function refresh(force = false): Promise<void> {
   renderWindows();
   renderInvites();
   renderPipPreview();
+  // Un personnage qui vient de se connecter peut tenir un rôle d'un plan.
+  fireAndForget(refreshCombat());
 }
 
 /** Construit la liste des fenêtres dans la page. */
@@ -322,6 +325,19 @@ function renderShortcuts(): void {
       (value) => (s().plFight = value),
     ),
   );
+  // Ceux des tours de combat, dans l'onglet Combats.
+  el("combat-shortcuts").replaceChildren(
+    ...shortcutRow(
+      "Tour suivant",
+      () => s().combatNext,
+      (value) => (s().combatNext = value),
+    ),
+    ...shortcutRow(
+      "Tour précédent",
+      () => s().combatPrevious,
+      (value) => (s().combatPrevious = value),
+    ),
+  );
 }
 
 /** Un libellé, son champ de raccourci et le bouton qui l'efface. */
@@ -338,11 +354,11 @@ function shortcutRow(
 
 /**
  * Affiche les problèmes signalés par Rust : ceux du raccourci « combat
- * terminé » sous son champ, dans l'onglet PL ; les autres dans l'onglet
- * Équipe.
+ * terminé » sous son champ, dans l'onglet PL ; ceux des tours de combat dans
+ * l'onglet Combats ; les autres dans l'onglet Équipe.
  */
 function showErrors(errors: string[]): void {
-  const { team, pl } = splitShortcutErrors(errors);
+  const { team, pl, combat } = splitShortcutErrors(errors);
   const items = (texts: string[]) =>
     texts.map((text) => {
       const item = document.createElement("li");
@@ -351,6 +367,9 @@ function showErrors(errors: string[]): void {
     });
   el("errors").replaceChildren(...items(team));
   el("pl-errors").replaceChildren(...items(pl));
+  el("combat-errors").replaceChildren(...items(combat));
+  // Ils sont dans une section repliable : on l'ouvre pour qu'ils se voient.
+  if (combat.length > 0) (el("combat-tracking") as HTMLDetailsElement).open = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -520,17 +539,20 @@ function watchVisibility(): void {
 // Onglets
 // ---------------------------------------------------------------------------
 
-type Tab = "team" | "pip" | "pl" | "look";
+const TABS = ["team", "pip", "pl", "combat", "look"] as const;
+type Tab = (typeof TABS)[number];
 
 /** Affiche un onglet (et le retient pour le prochain lancement). */
 function showTab(tab: Tab): void {
-  for (const name of ["team", "pip", "pl", "look"] as const) {
+  for (const name of TABS) {
     el(`tab-${name}`).hidden = name !== tab;
     el(`tab-${name}-button`).setAttribute("aria-selected", String(name === tab));
   }
   writePref("main-tab", tab);
   // L'aperçu ne peut se mesurer que quand son onglet est affiché.
   renderPipPreview();
+  applyCombatWidth();
+  fireAndForget(refreshCombat());
 }
 
 // ---------------------------------------------------------------------------
@@ -739,10 +761,7 @@ function resetPipSizes(): void {
 }
 
 function bindPipSettings(): void {
-  el("tab-team-button").addEventListener("click", () => showTab("team"));
-  el("tab-pip-button").addEventListener("click", () => showTab("pip"));
-  el("tab-pl-button").addEventListener("click", () => showTab("pl"));
-  el("tab-look-button").addEventListener("click", () => showTab("look"));
+  for (const tab of TABS) el(`tab-${tab}-button`).addEventListener("click", () => showTab(tab));
   el("pip-kind-team").addEventListener("click", () => pickPip("team"));
   el("pip-kind-pl").addEventListener("click", () => pickPip("pl"));
   renderPipKind();
@@ -886,7 +905,7 @@ async function start(): Promise<void> {
   applyHelp();
   bindPipSettings();
   const savedTab = readPref("main-tab");
-  showTab(savedTab === "pip" || savedTab === "pl" || savedTab === "look" ? savedTab : "team");
+  showTab(TABS.find((tab) => tab === savedTab) ?? "team");
   // La fenêtre prend la taille de son contenu, et la suit quand il change.
   fitWindowToContent(el("root"));
 
@@ -907,6 +926,7 @@ async function start(): Promise<void> {
   watchVisibility();
   // L'aperçu du bandeau PL suit la séance.
   fireAndForget(startPlTab(renderPipPreview));
+  fireAndForget(startCombatTab());
   // Le rafraîchissement régulier démarre avant tout appel qui pourrait
   // échouer : si l'un d'eux échoue, la liste se remplira quand même.
   refreshWhileVisible(() => fireAndForget(refresh()), REFRESH_INTERVAL_MS);

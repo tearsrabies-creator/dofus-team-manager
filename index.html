@@ -94,6 +94,15 @@
         <button id="tab-pl-button" class="tab" type="button" role="tab" aria-controls="tab-pl">
           PL
         </button>
+        <button
+          id="tab-combat-button"
+          class="tab"
+          type="button"
+          role="tab"
+          aria-controls="tab-combat"
+        >
+          Combats
+        </button>
         <button id="tab-look-button" class="tab" type="button" role="tab" aria-controls="tab-look">
           Apparence
         </button>
@@ -400,6 +409,150 @@
             data-tauri-drag-region="false"
           ></div>
         </section>
+      </div>
+
+      <!-- Onglet « Combats » : les plans de combat et leur suivi. Sa logique est
+           dans combat-tab.ts ; les règles sont côté Rust (combat_app.rs). -->
+      <div
+        id="tab-combat"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-combat-button"
+        hidden
+      >
+        <p id="combat-error" class="combat-error" role="alert" hidden></p>
+
+        <!-- Tant qu'il n'y a aucun plan. -->
+        <section id="combat-empty" hidden>
+          <p class="combat-intro">
+            Préparez ce que chaque personnage doit faire à chaque tour ; un bandeau vous le rappelle
+            pendant le combat.
+          </p>
+          <div class="combat-start">
+            <button id="combat-start-notes" type="button">Coller mes notes</button>
+            <button id="combat-start-empty" class="small" type="button">Plan vide</button>
+          </div>
+          <button id="combat-start-import" class="link" type="button">Importer un plan reçu</button>
+
+          <!-- Les deux panneaux ci-dessous changent de place quand il y a un
+               plan (placePanels dans combat-tab.ts). -->
+          <form id="combat-notes" class="combat-panel" hidden>
+            <h2 id="combat-notes-title">Coller mes notes</h2>
+            <label id="combat-notes-name-row" class="combat-field">
+              Nom du plan (facultatif)
+              <input id="combat-notes-name" type="text" />
+            </label>
+            <p class="combat-example">
+              Une ligne par personnage et par tour, par exemple :
+              <code>Sram T1 : Guet-apens ; Brume</code>
+            </p>
+            <textarea id="combat-notes-text" rows="6" aria-label="Notes de combat"></textarea>
+            <div id="combat-unreadable" class="combat-unreadable" hidden>
+              Ces lignes n'ont pas été comprises :
+              <ul id="combat-unreadable-lines"></ul>
+            </div>
+            <div class="combat-buttons">
+              <button id="combat-notes-submit" type="submit">Créer le plan</button>
+              <button id="combat-notes-cancel" class="small" type="button">Annuler</button>
+            </div>
+          </form>
+
+          <form id="combat-import" class="combat-panel" hidden>
+            <h2>Importer un plan reçu</h2>
+            <label class="combat-field">
+              Collez le code reçu
+              <textarea id="combat-import-text" rows="3" spellcheck="false"></textarea>
+            </label>
+            <label class="combat-field">
+              ou choisissez un fichier
+              <input id="combat-import-file" type="file" accept=".dtmplan" />
+            </label>
+            <p id="combat-import-preview" class="combat-preview" aria-live="polite"></p>
+            <div id="combat-import-roles" class="combat-roles"></div>
+            <div class="combat-buttons">
+              <button id="combat-import-add" type="submit" disabled>Ajouter</button>
+              <button id="combat-import-cancel" class="small" type="button">Annuler</button>
+            </div>
+          </form>
+        </section>
+
+        <div id="combat-content" class="combat-content" hidden>
+          <section>
+            <div class="combat-buttons">
+              <select id="combat-plan-list" aria-label="Plan"></select>
+              <input id="combat-rename" type="text" aria-label="Nom du plan" hidden />
+              <button id="combat-new" class="small" type="button">Nouveau</button>
+              <button id="combat-rename-button" class="small" type="button">Renommer</button>
+              <button id="combat-duplicate" class="small" type="button">Dupliquer</button>
+              <button id="combat-delete" class="small" type="button">Supprimer</button>
+            </div>
+            <label class="option combat-active">
+              <input id="combat-active" type="checkbox" />
+              Combat en cours (affiche le bandeau combat)
+            </label>
+          </section>
+
+          <section>
+            <h2>Ordre de jeu</h2>
+            <p class="help">
+              Glissez une vignette par sa poignée ⠿ pour changer l'ordre. Le nom du personnage est
+              facultatif. En orange, vos personnages ; en bleu, ceux de vos coéquipiers : « C'est
+              moi » corrige si besoin.
+            </p>
+            <div id="combat-roles" class="combat-roles"></div>
+            <button
+              id="combat-add-role"
+              class="small"
+              type="button"
+              aria-expanded="false"
+              aria-controls="combat-classes"
+            >
+              + Personnage
+            </button>
+            <div id="combat-classes" class="combat-classes" hidden></div>
+          </section>
+
+          <section id="combat-turns">
+            <h2>Actions par tour</h2>
+            <p class="help">Une action par ligne. La colonne « Tous » s'affiche pour chacun.</p>
+            <!-- `data-tauri-drag-region="false"` : sa barre de défilement se
+                 saisit à la souris (sinon on déplacerait la fenêtre). -->
+            <div class="combat-grid-frame" data-tauri-drag-region="false">
+              <table id="combat-grid" class="combat-grid"></table>
+            </div>
+            <div class="combat-buttons">
+              <button id="combat-add-turn" class="small" type="button">+ Tour</button>
+              <button id="combat-open-notes" class="small" type="button">Importer des notes</button>
+            </div>
+          </section>
+
+          <section id="combat-share">
+            <h2>Partager</h2>
+            <div class="combat-buttons">
+              <button id="combat-copy" class="small" type="button">Copier le code du plan</button>
+              <button id="combat-save" class="small" type="button">Enregistrer en fichier…</button>
+              <button id="combat-open-import" class="small" type="button">
+                Importer un code ou un fichier…
+              </button>
+            </div>
+            <p id="combat-share-result" class="muted combat-result" aria-live="polite"></p>
+          </section>
+
+          <details id="combat-tracking" class="advanced">
+            <summary>Suivi</summary>
+            <label class="option">
+              <input id="combat-auto" type="checkbox" />
+              Suivi automatique des tours
+            </label>
+            <p class="help">
+              Dans Dofus, activez l'option qui passe au premier plan la fenêtre du personnage dont
+              c'est le tour, sur chaque compte. Sans elle, ou si le compte des tours se décale,
+              utilisez ◀ et ▶ sur le bandeau, ou ces raccourcis.
+            </p>
+            <div id="combat-shortcuts" class="shortcuts"></div>
+            <ul id="combat-errors" class="errors" aria-live="polite"></ul>
+          </details>
+        </div>
       </div>
 
       <!-- Onglet « Apparence » : la palette de couleurs et le mode jour / nuit,

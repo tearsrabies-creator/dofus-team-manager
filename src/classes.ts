@@ -12,7 +12,7 @@
 
 // Les 19 classes de Dofus 3 : nom « normalisé » (voir `normalize`), qui est
 // aussi le nom du fichier image, → nom affiché au survol.
-const CLASSES: Record<string, string> = {
+export const CLASSES: Record<string, string> = {
   feca: "Féca",
   osamodas: "Osamodas",
   enutrof: "Enutrof",
@@ -60,6 +60,11 @@ function findClass(className: string): string | null {
   const key = normalize(className);
   const resolved = ENGLISH_NAMES[key] ?? key;
   return resolved in CLASSES ? resolved : null;
+}
+
+/** Le nom affiché d'une classe, d'après sa clé (« cra » → « Crâ »). */
+export function className(key: string): string {
+  return CLASSES[key] ?? key;
 }
 
 /**
