@@ -11,7 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "tsc --noEmit && eslint . && prettier --check ."
+    "check": "node scripts/check-version.js && tsc --noEmit && eslint . && prettier --check ."
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0"

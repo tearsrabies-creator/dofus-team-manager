@@ -101,7 +101,7 @@ cargo test                    # tests automatiques de la partie Rust
    git push origin v0.2.0
    ```
 
-GitHub compile alors l'installateur, le signe et crée la Release avec le fichier `latest.json` que consultent les applications installées pour se mettre à jour (`.github/workflows/release.yml`).
+GitHub vérifie alors que les trois numéros correspondent à l'étiquette et relance tous les tests ; si tout réussit, il compile l'installateur, le signe et crée la Release avec le fichier `latest.json` que consultent les applications installées pour se mettre à jour (`.github/workflows/release.yml`).
 
 **Clé de signature des mises à jour** : chaque mise à jour est signée, et l'application refuse d'installer une version qui ne l'est pas avec la bonne clé. La clé publique est dans `src-tauri/tauri.conf.json` ; la clé privée est un secret du dépôt GitHub (`TAURI_SIGNING_PRIVATE_KEY`) et reste aussi, hors du dépôt, dans `%USERPROFILE%\.tauri\dofus-team-manager.key`. **Sauvegardez ce fichier** : sans lui, plus aucune mise à jour automatique ne pourrait être publiée pour les installations existantes.
 

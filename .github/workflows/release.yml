@@ -6,7 +6,8 @@
 #   git push origin v0.2.0
 #
 # Penser à mettre le même numéro de version dans `package.json`,
-# `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json` avant.
+# `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json` avant : rien n'est
+# publié s'ils ne correspondent pas à l'étiquette, ou si un test échoue.
 name: Publication
 
 on:
@@ -18,7 +19,14 @@ permissions:
   contents: write
 
 jobs:
+  # Les mêmes vérifications que pour une proposition de modification.
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
   release:
+    needs: checks # seulement si elles ont réussi
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +35,9 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      - name: Numéro de version
+        run: node scripts/check-version.js "$GITHUB_REF_NAME"
+        shell: bash
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
