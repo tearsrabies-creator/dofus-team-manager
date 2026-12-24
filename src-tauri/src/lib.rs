@@ -14,6 +14,9 @@
 //! - `commands`     : les commandes appelables par l'interface ;
 //! - `classes`      : les classes de Dofus et leurs abréviations ;
 //! - `combat`       : les plans de combat, logique pure et testée ;
+//! - `combat_turns` : le combat en cours et le suivi des tours ;
+//! - `combat_notes` : lire les notes collées pour remplir un plan ;
+//! - `combat_share` : le code et le fichier pour partager un plan ;
 //! - `updater`      : la mise à jour automatique ;
 //! - `tray`         : l'icône dans la zone de notification ;
 //! - `crash_log`    : le journal des problèmes ;
@@ -30,6 +33,12 @@ mod classes;
 mod clipboard;
 #[allow(dead_code)]
 mod combat;
+#[allow(dead_code)]
+mod combat_notes;
+#[allow(dead_code)]
+mod combat_share;
+#[allow(dead_code)]
+mod combat_turns;
 mod combo;
 mod commands;
 mod config;

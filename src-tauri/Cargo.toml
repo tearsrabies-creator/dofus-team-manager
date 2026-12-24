@@ -56,6 +56,8 @@ tauri-plugin-updater = "2"
 # Plugin officiel « instance unique » : relancer l'application réaffiche
 # celle qui tourne déjà au lieu d'en démarrer une deuxième.
 tauri-plugin-single-instance = "2"
+flate2 = "1"
+base64 = "0.23"
 
 # Réglages de la version finale (`npm run tauri build`) : un exécutable plus
 # petit et plus rapide, au prix d'une compilation plus longue.
