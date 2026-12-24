@@ -30,7 +30,7 @@ export default defineConfig(async () => ({
   // L'application a quatre pages : la fenêtre principale et les trois bandeaux.
   // On les déclare toutes pour que `npm run build` les produise.
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: "index.html",
         pip: "pip.html",

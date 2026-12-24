@@ -31,6 +31,10 @@
 //! que pour un raccourci, un changement de premier plan ou une demande de
 //! l'interface.
 
+// Dans les tests, `assert!(liste.is_empty())` se lit mieux que la comparaison à
+// une liste vide que clippy propose.
+#![cfg_attr(test, allow(clippy::assert_is_empty))]
+
 // `mod x;` dit au compilateur d'inclure le fichier `x.rs`.
 mod classes;
 mod clipboard;

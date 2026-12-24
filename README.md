@@ -68,7 +68,7 @@ La touche est désignée par sa **position physique** (nom QWERTY) : `KeyQ` est 
 
 ## Développer
 
-Il faut [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) et les « Build Tools » C++ de Visual Studio. La version de Rust est fixée dans `src-tauri/rust-toolchain.toml` : `rustup` l'installe tout seul à la première compilation.
+Il faut [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) et les « Build Tools » C++ de Visual Studio. La version de Rust est fixée dans `src-tauri/rust-toolchain.toml` : `rustup` l'installe tout seul à la première compilation. Les outils suivent leur dernière version, sauf TypeScript, resté en 6.0 tant que `typescript-eslint` n'accepte pas la 7.
 
 ```sh
 npm install          # une seule fois : installe les outils de l'interface
@@ -82,7 +82,7 @@ En mode dev, une modification de l'interface (`src/`, `index.html`, `pip.html`) 
 Les mêmes vérifications tournent automatiquement sur GitHub à chaque envoi (`.github/workflows/checks.yml`) :
 
 ```sh
-npm run check                 # TypeScript : types, ESLint, mise en forme (Prettier)
+npm run check                 # TypeScript : numéros de version, types, ESLint, mise en forme (Prettier)
 npm test                      # TypeScript : tests automatiques (Vitest)
 npm run format                # remet en forme tout le code de l'interface
 cd src-tauri
