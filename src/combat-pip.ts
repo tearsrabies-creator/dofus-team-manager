@@ -19,7 +19,15 @@ import {
   selectedPlan,
   upcoming,
 } from "./combat";
-import { applyTheme, handler, placePip, readPref, reportUncaughtErrors, writePref } from "./common";
+import {
+  applyTheme,
+  el,
+  handler,
+  placePip,
+  readPref,
+  reportUncaughtErrors,
+  writePref,
+} from "./common";
 import { pipPrefKey } from "./pip-layout";
 import { stickToContent } from "./pip-window";
 
@@ -29,7 +37,6 @@ const MIN_WIDTH = 220;
 /** Combien de temps ↺ attend le second clic de confirmation. */
 const CONFIRM_MS = 3000;
 
-const el = (id: string) => document.getElementById(id)!;
 const root = el("root");
 const widthKey = pipPrefKey("combat", "width");
 

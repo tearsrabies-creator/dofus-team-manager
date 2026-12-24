@@ -120,8 +120,6 @@ export function stickToContent(
 
 /** Ce que le bandeau peut demander à sa fenêtre. */
 export interface PipWindow {
-  /** L'orientation actuelle. */
-  orientation: () => Orientation;
   /** Redispose le contenu (après un changement de contenu). */
   layout: () => void;
   /** Bouton ⇅ / ⇆ : change d'orientation, avec le nombre de lignes retenu pour elle. */
@@ -177,7 +175,6 @@ export function managePipWindow(
   });
 
   return {
-    orientation: () => orientation,
     layout,
     toggleOrientation: async () => {
       writeOrientation(kind, orientation === "vertical" ? "horizontal" : "vertical");

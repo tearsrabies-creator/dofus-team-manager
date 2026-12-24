@@ -28,12 +28,11 @@ import {
   SharedPlan,
 } from "./combat";
 import { updateGrid } from "./combat-grid";
-import { copyText, handler, iconButton } from "./common";
+import { copyText, el, handler, iconButton } from "./common";
 
 /** La taille maximale d'un fichier de plan (MAX_JSON_BYTES dans combat_share.rs). */
 const MAX_FILE_BYTES = 1_048_576;
 
-const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
 const button = (id: string) => el(id) as HTMLButtonElement;
 const area = (id: string) => el(id) as HTMLTextAreaElement;

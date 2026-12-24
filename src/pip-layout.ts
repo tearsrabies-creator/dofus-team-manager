@@ -1,5 +1,5 @@
 // La disposition du bandeau, partagée par le bandeau lui-même (pip.ts) et par
-// son aperçu dans l'onglet « Bandeau » de la fenêtre principale (main.ts) :
+// son aperçu dans l'onglet « Bandeau » de la fenêtre principale (pip-tab.ts) :
 // les deux utilisent le même code et le même CSS, l'aperçu est donc fidèle.
 //
 // Le bandeau est horizontal ou vertical, et ses pseudos sont répartis sur un

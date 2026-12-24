@@ -7,7 +7,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { fireAndForget, handler, readPref, writePref } from "./common";
+import { el, fireAndForget, handler, iconButton, readPref, writePref } from "./common";
 import {
   applyPl,
   canFight,
@@ -24,7 +24,6 @@ import {
   unitPrice,
 } from "./pl";
 
-const el = (id: string) => document.getElementById(id)!;
 const input = (id: string) => el(id) as HTMLInputElement;
 
 /** La dernière séance reçue de Rust (vide avant la première). */
@@ -114,18 +113,6 @@ function renderClients(): void {
   list.replaceChildren(head, ...current.clients.map(clientRow));
 }
 
-/** Un petit bouton de la liste. */
-function smallButton(text: string, label: string, action: () => Promise<void>): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "small";
-  button.textContent = text;
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.addEventListener("click", handler(action));
-  return button;
-}
-
 /** Une ligne : nom, prix unitaire, à rendre, −, reste, +1, +5, ✕. */
 function clientRow(client: PlClient): HTMLDivElement {
   const left = remaining(client);
@@ -174,21 +161,23 @@ function clientRow(client: PlClient): HTMLDivElement {
   count.className = "pl-count";
   count.textContent = String(left);
 
+  const button = (text: string, label: string, action: () => Promise<void>) =>
+    iconButton(text, label, handler(action));
   row.append(
     name,
     price,
     refund,
-    smallButton("−", `Corriger : retirer un combat payé par erreur à ${client.name}`, () =>
+    button("−", `Corriger : retirer un combat payé par erreur à ${client.name}`, () =>
       act({ type: "correct", name: client.name }),
     ),
     count,
-    smallButton("+1", `${client.name} paie 1 combat de plus`, () =>
+    button("+1", `${client.name} paie 1 combat de plus`, () =>
       act({ type: "buy", name: client.name, count: 1 }),
     ),
-    smallButton("+5", `${client.name} paie 5 combats de plus`, () =>
+    button("+5", `${client.name} paie 5 combats de plus`, () =>
       act({ type: "buy", name: client.name, count: 5 }),
     ),
-    smallButton("✕", `Retirer ${client.name}`, () => removeClient(client)),
+    button("✕", `Retirer ${client.name}`, () => removeClient(client)),
   );
   return row;
 }

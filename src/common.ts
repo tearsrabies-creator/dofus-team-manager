@@ -1,5 +1,5 @@
-// Ce qui sert aux deux fenêtres de l'application : la fenêtre principale
-// (main.ts) et le bandeau (pip.ts). Chacune importe ce dont elle a besoin
+// Ce qui sert à toutes les fenêtres de l'application : la fenêtre principale
+// (main.ts) et les bandeaux. Chacune importe ce dont elle a besoin
 // avec `import { ... } from "./common"`.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -81,6 +81,18 @@ export function handler<A extends unknown[]>(
 // Petits éléments d'interface partagés
 // ---------------------------------------------------------------------------
 
+/**
+ * Raccourci pour trouver un élément de la page par son id. Le `!` dit à
+ * TypeScript « je sais qu'il existe » (il est dans le fichier HTML).
+ */
+export const el = (id: string) => document.getElementById(id)!;
+
+/** Montre un message dans `element` pendant deux secondes. */
+export function showBriefly(element: HTMLElement, text: string): void {
+  element.textContent = text;
+  setTimeout(() => (element.textContent = ""), 2000);
+}
+
 /** Petit bouton avec un symbole, un libellé au survol et une action. */
 export function iconButton(text: string, label: string, action: () => void): HTMLButtonElement {
   const button = document.createElement("button");
@@ -93,7 +105,7 @@ export function iconButton(text: string, label: string, action: () => void): HTM
   return button;
 }
 
-/** Le bouton ⏸ / ▶ (des deux fenêtres) montre si les raccourcis sont actifs ou coupés. */
+/** Le bouton ⏸ / ▶ (fenêtre principale et bandeau) montre si les raccourcis sont actifs ou coupés. */
 export function renderPauseButton(button: HTMLElement, paused: boolean): void {
   button.textContent = paused ? "▶" : "⏸";
   const label = paused ? "Raccourcis coupés : cliquer pour les réactiver" : "Couper les raccourcis";
@@ -104,7 +116,7 @@ export function renderPauseButton(button: HTMLElement, paused: boolean): void {
 
 // ---------------------------------------------------------------------------
 // Types : ils décrivent la forme des données envoyées par Rust. Ils doivent
-// correspondre aux structures `GameWindow` (lib.rs) et `Config` (config.rs).
+// correspondre aux structures `GameWindow` (window_list.rs) et `Config` (config.rs).
 // `string | null` veut dire « un texte, ou rien » (le `Option` de Rust).
 // `export` rend l'élément utilisable depuis les autres fichiers.
 // ---------------------------------------------------------------------------
@@ -436,7 +448,7 @@ export async function moveBackOnScreen() {
 }
 
 /** Les fenêtres, retrouvées par leur nom (« label » dans tauri.conf.json). */
-export const mainWindow = () => Window.getByLabel("main");
+const mainWindow = () => Window.getByLabel("main");
 export const pipWindow = () => Window.getByLabel("pip");
 
 /**

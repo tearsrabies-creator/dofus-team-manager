@@ -10,6 +10,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   applyTheme,
+  el,
   fireAndForget,
   handler,
   placePip,
@@ -33,7 +34,6 @@ import { managePipWindow, PipWindow } from "./pip-window";
 /** Combien de temps le ✕ attend le second clic de confirmation. */
 const CONFIRM_MS = 3000;
 
-const el = (id: string) => document.getElementById(id)!;
 const parts: PipParts = { root: el("root"), characters: el("clients"), tools: el("tools") };
 const form = el("add-form") as HTMLFormElement;
 const nameInput = el("add-name") as HTMLInputElement;
