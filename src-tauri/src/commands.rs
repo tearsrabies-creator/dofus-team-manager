@@ -24,7 +24,8 @@ use crate::combat_share::SharedPlan;
 use crate::config::Config;
 use crate::pl::{PlAction, Session};
 use crate::{
-    clipboard, combat_app, combat_share, game_windows, shortcuts, updater, AppState, GameWindow,
+    clipboard, combat, combat_app, combat_share, game_windows, shortcuts, updater, window_list,
+    AppState,
 };
 
 /// Note une erreur de l'interface dans le journal des problèmes
@@ -36,8 +37,8 @@ pub fn log_error(message: String) {
 
 /// Liste les fenêtres de jeu pour l'affichage.
 #[tauri::command]
-pub fn list_windows(state: State<AppState>) -> Vec<GameWindow> {
-    crate::collect_game_windows(&state)
+pub fn list_windows(state: State<AppState>) -> Vec<window_list::GameWindow> {
+    window_list::collect(&state)
 }
 
 /// Rend la configuration actuelle.
@@ -76,7 +77,7 @@ pub fn save_config(
 }
 
 /// Donne la couronne à `character` (ou la retire avec `None`), depuis la
-/// fenêtre principale ou le bandeau. Prévient ensuite les deux fenêtres
+/// fenêtre principale ou le bandeau. Prévient ensuite les fenêtres
 /// (`config-changed`) : chacune relit la configuration, et aucune ne risque
 /// d'écraser ce choix avec une copie dépassée.
 #[tauri::command]
@@ -136,10 +137,7 @@ pub fn activate_window(state: State<AppState>, id: isize) -> Result<(), String> 
 /// l'interface reste réactive en attendant la réponse.
 #[tauri::command]
 pub async fn reorder_taskbar(state: State<'_, AppState>) -> Result<(), String> {
-    let ids: Vec<isize> = crate::collect_game_windows(&state)
-        .iter()
-        .map(GameWindow::id)
-        .collect();
+    let ids: Vec<isize> = window_list::collect(&state).iter().map(|w| w.id).collect();
     tauri::async_runtime::spawn_blocking(move || game_windows::reorder_taskbar(&ids))
         .await
         .map_err(|e| e.to_string())?
@@ -247,7 +245,7 @@ pub fn combat_apply(app: AppHandle, action: CombatAction) -> Result<CombatReply,
 #[tauri::command]
 pub fn combat_code(state: State<AppState>, plan_id: u64) -> Result<String, String> {
     let combat = crate::lock(&state.combat);
-    combat_share::to_code(combat.book.plan(plan_id).ok_or("Ce plan n'existe plus.")?)
+    combat_share::to_code(combat.book.plan(plan_id).ok_or(combat::UNKNOWN_PLAN)?)
 }
 
 /// Lit un code ou un fichier reçu, sans rien ajouter : pour l'aperçu.
@@ -264,7 +262,7 @@ pub async fn combat_save_file(app: AppHandle, plan_id: u64) -> Result<bool, Stri
     let (name, text) = {
         let state = app.state::<AppState>();
         let combat = crate::lock(&state.combat);
-        let plan = combat.book.plan(plan_id).ok_or("Ce plan n'existe plus.")?;
+        let plan = combat.book.plan(plan_id).ok_or(combat::UNKNOWN_PLAN)?;
         (
             combat_app::file_name(&plan.name),
             combat_share::to_file(plan)?,
@@ -283,11 +281,6 @@ pub async fn combat_save_file(app: AppHandle, plan_id: u64) -> Result<bool, Stri
     Ok(true)
 }
 
-/// L'argument de l'Explorateur qui sélectionne un fichier :
-/// `/select,"C:\...\pl.log"`. Les guillemets entourent le chemin seul :
-/// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
-/// ce que Rust ferait de lui-même si le chemin contient une espace (nom
-/// d'utilisateur Windows « Jean Dupont »...).
 /// À la fin d'une saisie dans le bandeau PL : la fenêtre à qui rendre le
 /// focus. Si le bandeau l'a encore (Entrée, Échap), c'est la fenêtre d'avant
 /// (Dofus, en général). Si l'utilisateur a cliqué ailleurs, Windows a déjà
@@ -300,6 +293,11 @@ fn focus_to_restore(foreground: isize, bandeau: isize, previous: Option<isize>) 
     }
 }
 
+/// L'argument de l'Explorateur qui sélectionne un fichier :
+/// `/select,"C:\...\pl.log"`. Les guillemets entourent le chemin seul :
+/// l'Explorateur ne comprend pas un argument entièrement entre guillemets,
+/// ce que Rust ferait de lui-même si le chemin contient une espace (nom
+/// d'utilisateur Windows « Jean Dupont »...).
 fn explorer_select_arg(path: &std::path::Path) -> String {
     format!("/select,\"{}\"", path.display())
 }

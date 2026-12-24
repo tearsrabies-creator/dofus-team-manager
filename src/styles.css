@@ -1,5 +1,5 @@
 /*
-  Le style des deux fenêtres (principale et bandeau).
+  Le style de toutes les fenêtres (principale et bandeaux).
 
   Les couleurs sont définies une seule fois sous forme de variables (--nom).
   Chaque palette (data-palette) existe en version jour (data-theme="light")
@@ -636,7 +636,7 @@ button.tab[aria-selected="true"] {
 /* --- Onglet Bandeau --- */
 
 /* Le cadre de l'aperçu : il ne fait pas élargir la fenêtre (même astuce que
-   pour l'aide) ; un aperçu trop grand y est réduit (voir main.ts). */
+   pour l'aide) ; un aperçu trop grand y est réduit (voir pip-tab.ts). */
 .pip-preview-frame {
   width: 0;
   min-width: 100%;

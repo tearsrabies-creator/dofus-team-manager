@@ -1,8 +1,8 @@
 <!doctype html>
 <!--
   La structure de la fenêtre principale. Elle ne contient que des
-  « emplacements » vides (repérés par leur id) : c'est src/main.ts qui les
-  remplit avec les données envoyées par la partie Rust.
+  « emplacements » vides (repérés par leur id) : ce sont src/main.ts et les fichiers de chaque onglet qui les
+  remplissent avec les données envoyées par la partie Rust.
   Les textes de classe « help » peuvent être masqués avec le bouton « ? ».
 -->
 <html lang="fr">
@@ -82,8 +82,8 @@
         <button id="update-button" type="button">Redémarrer et mettre à jour</button>
       </div>
 
-      <!-- Les onglets : « Équipe » (le réglage de tous les jours) et
-           « Bandeau » (le mode minimisé). Voir showTab dans main.ts. -->
+      <!-- Les onglets : « PL » et « Combats » ne sont montrés que si on les
+           a choisis dans « Apparence ». Voir showTab dans main.ts. -->
       <nav class="tabs" role="tablist" aria-label="Onglets">
         <button id="tab-team-button" class="tab" type="button" role="tab" aria-controls="tab-team">
           Équipe
@@ -231,7 +231,7 @@
               <div id="pip-preview" class="pip horizontal" inert>
                 <span class="grip">⠿</span>
                 <div id="pip-preview-characters" class="characters pip-grid"></div>
-                <!-- Les boutons du bandeau choisi (main.ts, renderPipPreview). -->
+                <!-- Les boutons du bandeau choisi (pip-tab.ts, renderPreviewTools). -->
                 <div id="pip-preview-tools" class="pip-tools pip-grid"></div>
               </div>
             </div>
@@ -601,7 +601,7 @@
             Chaque thème a une version jour (à gauche) et une version nuit (à droite). Cliquez sur
             une moitié pour choisir le thème et ce mode, ou sur le nom pour garder le mode actuel.
           </p>
-          <!-- Rempli par main.ts à partir de PALETTES (common.ts). -->
+          <!-- Rempli par look-tab.ts à partir de PALETTES (common.ts). -->
           <div id="palette-list" class="palette-list"></div>
         </section>
       </div>

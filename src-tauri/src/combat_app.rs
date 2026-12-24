@@ -13,10 +13,11 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::combat::{Book, Character, Plan};
+use crate::combat::{Book, Character, Plan, UNKNOWN_PLAN};
 use crate::combat_turns::{Check, Fight};
 use crate::{
-    combat_notes, combat_share, crash_log, game_windows, json_store, navigation, AppState,
+    combat_notes, combat_share, crash_log, game_windows, json_store, navigation, window_list,
+    AppState,
 };
 
 /// Les plans et le combat en cours.
@@ -163,7 +164,7 @@ impl Combat {
                 self.select(plan);
             }
             CombatAction::SelectPlan { plan_id } => {
-                self.book.plan(plan_id).ok_or("Ce plan n'existe plus.")?;
+                self.book.plan(plan_id).ok_or(UNKNOWN_PLAN)?;
                 self.select(plan_id);
             }
             CombatAction::RenamePlan { plan_id, name } => self.book.rename(plan_id, &name)?,
@@ -271,7 +272,7 @@ fn view(combat: &Combat, team: Vec<Character>) -> CombatState {
 fn team(state: &AppState) -> Vec<Character> {
     // Relit les fenêtres ouvertes, et retient au passage les nouveaux
     // personnages et leur classe.
-    let connected: Vec<String> = crate::collect_game_windows(state)
+    let connected: Vec<String> = window_list::collect(state)
         .into_iter()
         .filter_map(|window| window.character)
         .collect();

@@ -4,6 +4,7 @@
 //!
 //! Organisation du code Rust :
 //! - `game_windows` : appels à Windows (lister, mettre au premier plan) ;
+//! - `window_list`  : la liste des fenêtres, avec les choix de l'utilisateur ;
 //! - `foreground`   : être prévenu quand la fenêtre au premier plan change ;
 //! - `own_focus`    : reconnaître les changements de fenêtre faits par l'application ;
 //! - `navigation`   : logique pure et testée (titre, ordre, suivante...) ;
@@ -53,8 +54,8 @@ mod pl_store;
 mod shortcuts;
 mod tray;
 mod updater;
+mod window_list;
 
-use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
@@ -65,6 +66,7 @@ use config::Config;
 use own_focus::OwnFocus;
 use pl::{PlAction, Session};
 use shortcuts::{Action, Control};
+use window_list::GameWindow;
 
 /// L'identifiant de l'application avant son changement de nom (version
 /// 0.1.0, « Dofus Organizer ») : c'est aussi le nom de son ancien dossier de
@@ -113,96 +115,6 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Une fenêtre de jeu telle qu'on l'envoie à l'interface.
-///
-/// `Serialize` la convertit en objet JSON ; `rename_all = "camelCase"` écrit
-/// les noms de champs à la façon JavaScript (`class_name` devient `className`).
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct GameWindow {
-    /// Identifiant Windows, pour l'activer depuis l'interface.
-    id: isize,
-    /// La clé qui sert dans la configuration : le nom du personnage, ou un
-    /// identifiant provisoire si la fenêtre n'est pas encore connectée.
-    key: String,
-    character: Option<String>,
-    class_name: Option<String>,
-    title: String,
-    selected: bool,
-    /// Vrai si c'est la fenêtre au premier plan.
-    active: bool,
-    /// Vrai si ce personnage porte la couronne (le chef de groupe).
-    leader: bool,
-    /// Sa position dans la liste de navigation (1, 2, 3...) si elle est cochée.
-    number: Option<usize>,
-}
-
-impl GameWindow {
-    /// L'identifiant Windows de la fenêtre.
-    pub(crate) fn id(&self) -> isize {
-        self.id
-    }
-}
-
-/// Rassemble les fenêtres Dofus ouvertes, triées dans l'ordre choisi, avec
-/// leur état (cochée, active, chef, numéro). Ajoute au passage les nouveaux
-/// personnages à la configuration (et l'enregistre si elle a changé).
-pub(crate) fn collect_game_windows(state: &AppState) -> Vec<GameWindow> {
-    let raw = game_windows::list();
-    let foreground = game_windows::foreground();
-
-    // Pour chaque fenêtre, on lit le titre et on choisit sa clé.
-    let infos: Vec<_> = raw
-        .iter()
-        .map(|w| navigation::parse_title(&w.title))
-        .collect();
-    let keys: Vec<String> = raw
-        .iter()
-        .zip(&infos) // `zip` avance dans deux listes en même temps
-        .map(|(w, info)| match &info.character {
-            Some(name) => name.clone(),
-            None => format!("window-{}", w.id),
-        })
-        .collect();
-
-    let mut config = lock(&state.config);
-    // On n'enregistre que les vrais personnages, pas les fenêtres non connectées.
-    let characters: Vec<String> = infos.iter().filter_map(|i| i.character.clone()).collect();
-    let mut changed = config.add_new_characters(&characters);
-    for info in &infos {
-        if let (Some(character), Some(class)) = (&info.character, &info.class_name) {
-            changed |= config.learn_class(character, class);
-        }
-    }
-    if changed {
-        let _ = config.save(&state.config_path);
-    }
-
-    let mut number = 0;
-    navigation::sort_by_order(&keys, &config.order)
-        .into_iter()
-        .map(|i| {
-            let selected = config.selection.contains(&keys[i]);
-            if selected {
-                number += 1;
-            }
-            GameWindow {
-                id: raw[i].id,
-                key: keys[i].clone(),
-                character: infos[i].character.clone(),
-                class_name: infos[i].class_name.clone(),
-                title: raw[i].title.clone(),
-                selected,
-                active: raw[i].id == foreground,
-                // Vrai seulement s'il y a un personnage ET que c'est le chef
-                // (une fenêtre non connectée n'est jamais chef).
-                leader: infos[i].character.is_some() && infos[i].character == config.leader,
-                number: selected.then_some(number),
-            }
-        })
-        .collect()
-}
-
 /// Exécute l'action d'un raccourci.
 pub(crate) fn run_action(app: &AppHandle, action: Action) {
     let state = app.state::<AppState>();
@@ -231,7 +143,7 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
             return;
         }
         Action::Cycle(direction) => {
-            let all = collect_game_windows(&state);
+            let all = window_list::collect(&state);
             // La liste de navigation : seulement les fenêtres cochées, dans l'ordre.
             let list: Vec<&GameWindow> = all.iter().filter(|w| w.selected).collect();
             let current = list.iter().position(|w| w.active);
@@ -240,7 +152,7 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
         Action::Character(name) => {
             // On range la liste dans une variable : une valeur « temporaire »
             // serait détruite trop tôt, pendant qu'on la parcourt encore.
-            let all = collect_game_windows(&state);
+            let all = window_list::collect(&state);
             // `find` rend la première fenêtre qui correspond, ou `None`
             // (personnage pas connecté en ce moment : on ne fait rien).
             all.iter()
@@ -373,7 +285,6 @@ pub fn run() {
             let previous_path = config_dir
                 .with_file_name(PREVIOUS_IDENTIFIER)
                 .join("config.json");
-            // `manage` confie l'état à Tauri, qui le fournira aux commandes.
             let pl_path = config_dir.join("pl-session.json");
             let pl_log_path = app.path().app_log_dir()?.join("pl.log");
             let combat_plans_path = config_dir.join("combat-plans.json");
@@ -388,6 +299,7 @@ pub fn run() {
             // Une partie cachée ne fait rien, même si elle était active.
             pl.active &= config.features.pl;
             combat.fight.active &= config.features.combat;
+            // `manage` confie l'état à Tauri, qui le fournira aux commandes.
             app.manage(AppState {
                 config: Mutex::new(config),
                 config_path,
@@ -418,14 +330,15 @@ pub fn run() {
             for window_config in &app.config().app.windows {
                 tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
             }
-            // Cherche une nouvelle version en arrière-plan (version installée seulement).
-            // Une séance de PL active au dernier lancement : son bandeau revient.
+            // Une séance de PL ou un combat en cours au dernier lancement : leur
+            // bandeau revient.
             if lock(&app.state::<AppState>().pl).active {
                 show_window(app.handle(), "pl-pip", true);
             }
             if lock(&app.state::<AppState>().combat).fight.active {
                 show_window(app.handle(), "combat-pip", true);
             }
+            // Cherche une nouvelle version en arrière-plan (version installée seulement).
             updater::check_in_background(app.handle());
             Ok(())
         })

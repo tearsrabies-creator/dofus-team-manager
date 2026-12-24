@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use crate::classes;
-use crate::combat::{Book, Plan, MAX_ROLES, MAX_TURNS};
+use crate::combat::{Book, Plan, MAX_ROLES, MAX_TURNS, UNKNOWN_PLAN};
 
 /// Une ligne de notes découpée.
 struct Note<'a> {
@@ -96,7 +96,7 @@ fn roles_of_class(plan: &Plan, class: &str) -> Vec<u64> {
 ///
 /// Seulement si le plan n'existe pas.
 pub fn import(book: &mut Book, plan_id: u64, text: &str) -> Result<Vec<String>, String> {
-    let plan = book.plan(plan_id).ok_or("Ce plan n'existe plus.")?;
+    let plan = book.plan(plan_id).ok_or(UNKNOWN_PLAN)?;
     // Les classes déjà là : l'utilisateur a choisi combien il y en a. Pour
     // les autres, les notes elles-mêmes disent combien de rôles créer.
     let known: Vec<String> = plan.roles.iter().map(|r| r.class.clone()).collect();

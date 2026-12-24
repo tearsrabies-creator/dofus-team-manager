@@ -11,8 +11,9 @@
 // et les boutons se rangent dans la place qu'ils laissent.
 //
 // Orientation et nombre de lignes sont des préférences (common.ts),
-// partagées par les deux fenêtres : quand l'une les change, l'autre reçoit
-// l'événement `storage` du navigateur et se met à jour (voir isPipPref).
+// partagées par toutes les fenêtres : quand l'une les change, les autres
+// reçoivent l'événement `storage` du navigateur et se mettent à jour (voir
+// isPipPref).
 
 import { invoke } from "@tauri-apps/api/core";
 import { classBadge } from "./classes";
@@ -30,7 +31,7 @@ export type PipParts = { root: HTMLElement; characters: HTMLElement; tools: HTML
 // ---------------------------------------------------------------------------
 
 /**
- * Les deux bandeaux : celui des comptes (`team`, le bandeau d'origine) et
+ * Les bandeaux à colonnes ou rangées : celui des comptes (`team`, le bandeau d'origine) et
  * celui des séances de PL (`pl`). Chacun a ses propres préférences.
  */
 export type PipKind = "team" | "pl";

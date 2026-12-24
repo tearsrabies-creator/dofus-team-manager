@@ -269,7 +269,7 @@ export function copyText(text: string): Promise<void> {
 // Préférences d'affichage
 //
 // Elles sont rangées dans le `localStorage` du navigateur intégré : un petit
-// espace de stockage clé → texte, partagé par les deux fenêtres et conservé
+// espace de stockage clé → texte, partagé par toutes les fenêtres et conservé
 // entre deux lancements. Il peut être indisponible : on entoure donc chaque
 // accès d'un `try / catch` (« essayer / en cas d'erreur »), et l'application
 // fonctionne quand même avec les valeurs par défaut.

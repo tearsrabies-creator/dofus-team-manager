@@ -17,7 +17,7 @@ pub const MAX_TURNS: usize = 100;
 pub const MAX_ROLES: usize = 16;
 
 const DEFAULT_NAME: &str = "Nouveau plan";
-const UNKNOWN_PLAN: &str = "Ce plan n'existe plus.";
+pub const UNKNOWN_PLAN: &str = "Ce plan n'existe plus.";
 const UNKNOWN_ROLE: &str = "Ce personnage n'est plus dans le plan.";
 
 /// Une place dans l'ordre de jeu.
