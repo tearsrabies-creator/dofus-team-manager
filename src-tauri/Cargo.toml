@@ -58,6 +58,7 @@ tauri-plugin-updater = "2"
 tauri-plugin-single-instance = "2"
 flate2 = "1"
 base64 = "0.23"
+tauri-plugin-dialog = "2"
 
 # Réglages de la version finale (`npm run tauri build`) : un exécutable plus
 # petit et plus rapide, au prix d'une compilation plus longue.

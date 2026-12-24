@@ -18,10 +18,15 @@
 use std::os::windows::process::CommandExt;
 
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
+use crate::combat_app::{CombatAction, CombatReply, CombatState};
+use crate::combat_share::SharedPlan;
 use crate::config::Config;
 use crate::pl::{PlAction, Session};
-use crate::{clipboard, game_windows, shortcuts, updater, AppState, GameWindow};
+use crate::{
+    clipboard, combat_app, combat_share, game_windows, shortcuts, updater, AppState, GameWindow,
+};
 
 /// Note une erreur de l'interface dans le journal des problèmes
 /// (`crash_log.rs`), qui sinon ne voit que les erreurs du code Rust.
@@ -110,8 +115,8 @@ pub fn is_paused(state: State<AppState>) -> bool {
 
 /// Met une fenêtre de jeu au premier plan (clic sur un pseudo du bandeau).
 #[tauri::command]
-pub fn activate_window(id: isize) -> Result<(), String> {
-    game_windows::activate(id)
+pub fn activate_window(state: State<AppState>, id: isize) -> Result<(), String> {
+    crate::activate_from_app(&state, id)
 }
 
 /// Range les boutons des fenêtres Dofus dans la barre des tâches, dans
@@ -211,10 +216,62 @@ pub fn pl_input(app: AppHandle, state: State<AppState>, begin: bool) -> Result<(
         let previous = crate::lock(&state.pl_input_return).take();
         let bandeau = window.hwnd().map_or(0, |hwnd| hwnd.0 as isize);
         if let Some(id) = focus_to_restore(game_windows::foreground(), bandeau, previous) {
-            let _ = game_windows::activate(id);
+            let _ = crate::activate_from_app(&state, id);
         }
     }
     Ok(())
+}
+
+/// Les plans de combat et le combat en cours (au démarrage de chaque fenêtre).
+#[tauri::command]
+pub fn combat_state(app: AppHandle) -> CombatState {
+    combat_app::state(&app)
+}
+
+/// Une action sur les plans ou le combat (voir `combat_app.rs`).
+#[tauri::command]
+pub fn combat_apply(app: AppHandle, action: CombatAction) -> Result<CombatReply, String> {
+    combat_app::apply(&app, action)
+}
+
+/// Le code d'un plan, à coller dans Discord.
+#[tauri::command]
+pub fn combat_code(state: State<AppState>, plan_id: u64) -> Result<String, String> {
+    let combat = crate::lock(&state.combat);
+    combat_share::to_code(combat.book.plan(plan_id).ok_or("Ce plan n'existe plus.")?)
+}
+
+/// Lit un code ou un fichier reçu, sans rien ajouter : pour l'aperçu.
+#[tauri::command]
+pub fn combat_preview(text: String) -> Result<SharedPlan, String> {
+    combat_share::read(&text)
+}
+
+/// Enregistre un plan dans un fichier choisi par l'utilisateur. Rend `false`
+/// s'il a annulé. Commande `async` : elle attend la réponse de l'utilisateur
+/// sur un autre thread, sans figer l'application.
+#[tauri::command]
+pub async fn combat_save_file(app: AppHandle, plan_id: u64) -> Result<bool, String> {
+    let (name, text) = {
+        let state = app.state::<AppState>();
+        let combat = crate::lock(&state.combat);
+        let plan = combat.book.plan(plan_id).ok_or("Ce plan n'existe plus.")?;
+        (
+            combat_app::file_name(&plan.name),
+            combat_share::to_file(plan)?,
+        )
+    };
+    let dialog = app
+        .dialog()
+        .file()
+        .add_filter("Plan de combat", &["dtmplan"])
+        .set_file_name(name);
+    let Some(path) = dialog.blocking_save_file() else {
+        return Ok(false);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 /// L'argument de l'Explorateur qui sélectionne un fichier :

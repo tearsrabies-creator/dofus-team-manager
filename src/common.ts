@@ -129,6 +129,9 @@ export interface Shortcuts {
   characters: Record<string, string>;
   // « Combat terminé » d'une séance de PL (vide : pas de raccourci).
   plFight: string;
+  // Tour suivant / précédent d'un combat (vides : pas de raccourci).
+  combatNext: string;
+  combatPrevious: string;
 }
 
 export interface Config {
@@ -142,6 +145,8 @@ export interface Config {
     // Chercher les nouvelles versions au lancement (désactivé par défaut).
     autoUpdate: boolean;
   };
+  // La classe de chaque personnage déjà vu (« xelor »...), retenue par Rust.
+  classes: Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------

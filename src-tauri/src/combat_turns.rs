@@ -126,6 +126,9 @@ impl Fight {
             self.restart();
             return;
         };
+        if plan.roles.is_empty() {
+            self.active = false; // plus personne à suivre
+        }
         let exists = |role: &u64| plan.position(*role).is_some();
         self.current = self.current.filter(exists);
         self.last = self.last.filter(exists);

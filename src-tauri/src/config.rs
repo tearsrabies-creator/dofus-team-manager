@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use crate::classes;
+
 /// `Serialize` / `Deserialize` (fournis par serde) savent convertir cette
 /// structure en JSON et inversement, champ par champ.
 /// `#[serde(default)]` : si un champ manque dans le fichier (ancienne version
@@ -37,6 +39,9 @@ pub struct Config {
     #[serde(alias = "raccourcis")]
     pub shortcuts: Shortcuts,
     pub advanced: Advanced,
+    /// La classe de chaque personnage déjà vu (personnage → clé de classe,
+    /// voir classes.rs), pour les plans de combat.
+    pub classes: BTreeMap<String, String>,
 }
 
 /// Les réglages avancés.
@@ -75,6 +80,12 @@ pub struct Shortcuts {
     /// `rename` : en JSON, `plFight`, à la façon JavaScript.
     #[serde(rename = "plFight")]
     pub pl_fight: String,
+    /// Tour suivant / précédent d'un combat (voir `combat_turns.rs`). Vides
+    /// par défaut.
+    #[serde(rename = "combatNext")]
+    pub combat_next: String,
+    #[serde(rename = "combatPrevious")]
+    pub combat_previous: String,
 }
 
 // `impl Default for ...` écrit à la main : contrairement aux autres
@@ -87,6 +98,8 @@ impl Default for Shortcuts {
             toggle: String::new(),
             characters: BTreeMap::new(),
             pl_fight: String::new(),
+            combat_next: String::new(),
+            combat_previous: String::new(),
         }
     }
 }
@@ -142,6 +155,16 @@ impl Config {
             }
         }
         changed
+    }
+
+    /// Retient la classe d'un personnage, lue dans le titre de sa fenêtre.
+    /// Rend `true` si c'est nouveau ; une classe inconnue est ignorée.
+    pub fn learn_class(&mut self, character: &str, class_name: &str) -> bool {
+        let Some(class) = classes::find(class_name) else {
+            return false;
+        };
+        let before = self.classes.insert(character.into(), class.into());
+        before.as_deref() != Some(class)
     }
 }
 
@@ -219,6 +242,26 @@ mod tests {
         assert_eq!(new.shortcuts.pl_fight, "Control+Alt+KeyF");
         let text = serde_json::to_string(&new).unwrap();
         assert!(text.contains(r#""plFight":"Control+Alt+KeyF""#));
+    }
+
+    #[test]
+    fn combat_shortcuts_default_to_empty() {
+        let old: Config = serde_json::from_str(r#"{ "shortcuts": { "next": "F2" } }"#).unwrap();
+        assert_eq!(old.shortcuts.combat_next, "");
+        assert_eq!(old.shortcuts.combat_previous, "");
+        let new: Config =
+            serde_json::from_str(r#"{ "shortcuts": { "combatNext": "F3" } }"#).unwrap();
+        assert_eq!(new.shortcuts.combat_next, "F3");
+    }
+
+    #[test]
+    fn learn_class_reports_changes() {
+        // Un fichier d'avant ce réglage se charge.
+        let mut config: Config = serde_json::from_str(r#"{ "order": ["Joueur1"] }"#).unwrap();
+        assert!(config.learn_class("Joueur1", "Xélor"));
+        assert_eq!(config.classes["Joueur1"], "xelor");
+        assert!(!config.learn_class("Joueur1", "Xélor"));
+        assert!(!config.learn_class("Joueur1", "Dofus Retro v1.47"));
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! Organisation du code Rust :
 //! - `game_windows` : appels à Windows (lister, mettre au premier plan) ;
 //! - `foreground`   : être prévenu quand la fenêtre au premier plan change ;
+//! - `own_focus`    : reconnaître les changements de fenêtre faits par l'application ;
 //! - `navigation`   : logique pure et testée (titre, ordre, suivante...) ;
 //! - `config`       : lecture et écriture du fichier de configuration ;
 //! - `shortcuts`    : quels raccourcis existent et lesquels sont actifs ;
@@ -14,6 +15,7 @@
 //! - `commands`     : les commandes appelables par l'interface ;
 //! - `classes`      : les classes de Dofus et leurs abréviations ;
 //! - `combat`       : les plans de combat, logique pure et testée ;
+//! - `combat_app`   : les actions sur les plans et le combat, l'enregistrement ;
 //! - `combat_turns` : le combat en cours et le suivi des tours ;
 //! - `combat_notes` : lire les notes collées pour remplir un plan ;
 //! - `combat_share` : le code et le fichier pour partager un plan ;
@@ -21,6 +23,7 @@
 //! - `tray`         : l'icône dans la zone de notification ;
 //! - `crash_log`    : le journal des problèmes ;
 //! - `pl`           : les règles des séances de PL, logique pure et testée ;
+//! - `json_store`   : lire et écrire un fichier JSON sans risque de l'abîmer ;
 //! - `pl_store`     : la séance de PL sur le disque et le journal `pl.log`.
 //!
 //! Légèreté : rien ne tourne en boucle côté Rust. Le programme ne se réveille
@@ -28,16 +31,12 @@
 //! l'interface.
 
 // `mod x;` dit au compilateur d'inclure le fichier `x.rs`.
-#[allow(dead_code)]
 mod classes;
 mod clipboard;
-#[allow(dead_code)]
 mod combat;
-#[allow(dead_code)]
+mod combat_app;
 mod combat_notes;
-#[allow(dead_code)]
 mod combat_share;
-#[allow(dead_code)]
 mod combat_turns;
 mod combo;
 mod commands;
@@ -46,7 +45,9 @@ mod crash_log;
 mod foreground;
 mod game_windows;
 mod input;
+mod json_store;
 mod navigation;
+mod own_focus;
 mod pl;
 mod pl_store;
 mod shortcuts;
@@ -56,9 +57,12 @@ mod updater;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
+use combat_app::{Combat, CombatAction};
 use config::Config;
+use own_focus::OwnFocus;
 use pl::{PlAction, Session};
 use shortcuts::{Action, Control};
 
@@ -88,6 +92,13 @@ pub struct AppState {
     /// Pendant la saisie d'un client dans le bandeau PL : la fenêtre à qui
     /// rendre le focus ensuite (voir la commande `pl_input`).
     pub(crate) pl_input_return: Mutex<Option<isize>>,
+    /// Les plans de combat et le combat en cours (voir `combat_app.rs`).
+    /// Ne jamais verrouiller `config` pendant qu'on tient ce verrou.
+    pub(crate) combat: Mutex<Combat>,
+    /// La fenêtre que l'application vient de mettre au premier plan.
+    pub(crate) own_focus: Mutex<OwnFocus>,
+    pub(crate) combat_plans_path: PathBuf,
+    pub(crate) combat_session_path: PathBuf,
 }
 
 /// Verrouille un `Mutex` et rend la donnée protégée.
@@ -157,7 +168,13 @@ pub(crate) fn collect_game_windows(state: &AppState) -> Vec<GameWindow> {
     let mut config = lock(&state.config);
     // On n'enregistre que les vrais personnages, pas les fenêtres non connectées.
     let characters: Vec<String> = infos.iter().filter_map(|i| i.character.clone()).collect();
-    if config.add_new_characters(&characters) {
+    let mut changed = config.add_new_characters(&characters);
+    for info in &infos {
+        if let (Some(character), Some(class)) = (&info.character, &info.class_name) {
+            changed |= config.learn_class(character, class);
+        }
+    }
+    if changed {
         let _ = config.save(&state.config_path);
     }
 
@@ -202,6 +219,17 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
             }
             return;
         }
+        Action::CombatNext | Action::CombatPrevious => {
+            let turn = if matches!(action, Action::CombatNext) {
+                CombatAction::NextTurn
+            } else {
+                CombatAction::PreviousTurn
+            };
+            if let Err(error) = combat_app::apply(app, turn) {
+                crash_log::write(&format!("Changement de tour (raccourci) : {error}"));
+            }
+            return;
+        }
         Action::Cycle(direction) => {
             let all = collect_game_windows(&state);
             // La liste de navigation : seulement les fenêtres cochées, dans l'ordre.
@@ -222,8 +250,23 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
     };
 
     if let Some(id) = target {
-        let _ = game_windows::activate(id);
+        let _ = activate_from_app(&state, id);
     }
+}
+
+/// Met une fenêtre au premier plan à la demande de l'application. Toujours
+/// passer par ici plutôt que par `game_windows::activate` : le suivi des
+/// tours de combat sait ainsi que ce n'est pas Dofus qui l'a voulu.
+pub(crate) fn activate_from_app(state: &AppState, id: isize) -> Result<(), String> {
+    // Déjà devant : Windows n'annoncera rien, il n'y a rien à attendre.
+    if game_windows::foreground() != id {
+        lock(&state.own_focus).expect(id, Instant::now());
+    }
+    let result = game_windows::activate(id);
+    if result.is_err() {
+        lock(&state.own_focus).cancel();
+    }
+    result
 }
 
 /// Coupe ou réactive les raccourcis, et prévient l'interface (les deux
@@ -249,11 +292,14 @@ pub(crate) fn toggle_pause(app: &AppHandle) -> bool {
 /// d'affichage (`WebView2`), qui appartient à un autre processus
 /// (`msedgewebview2.exe`). On redemande donc la vraie fenêtre au premier plan.
 pub(crate) fn on_foreground_changed(app: &AppHandle) {
-    let allowed = game_windows::is_allowed_foreground(game_windows::foreground());
+    let foreground = game_windows::foreground();
+    let allowed = game_windows::is_allowed_foreground(foreground);
     lock(&app.state::<AppState>().control).foreground_allowed = allowed;
     shortcuts::sync(app, false);
     // L'interface met à jour la fenêtre active (si elle est visible).
     let _ = app.emit("foreground-changed", ());
+    // Pendant un combat : est-ce le tour d'un autre personnage ?
+    combat_app::on_focus(app, foreground);
 }
 
 /// Applique une action sur la séance de PL, d'où qu'elle vienne (onglet PL,
@@ -281,15 +327,15 @@ pub(crate) fn pl_apply(app: &AppHandle, action: PlAction) -> Result<Session, Str
         session.clone()
     }; // le verrou est relâché ici, avant de prévenir l'interface
     if let Some(active) = show {
-        show_pl_pip(app, active);
+        show_window(app, "pl-pip", active);
     }
     let _ = app.emit("pl-changed", &session);
     Ok(session)
 }
 
-/// Affiche ou cache le bandeau PL (case « PL actif »).
-fn show_pl_pip(app: &AppHandle, visible: bool) {
-    if let Some(window) = app.get_webview_window("pl-pip") {
+/// Affiche ou cache un bandeau (cases « PL actif » et « Combat en cours »).
+pub(crate) fn show_window(app: &AppHandle, label: &str, visible: bool) {
+    if let Some(window) = app.get_webview_window(label) {
         let _ = if visible {
             window.show()
         } else {
@@ -314,6 +360,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _folder| {
             tray::show_main(app);
         }))
+        // Les boîtes de dialogue de Windows (« Enregistrer sous »).
+        .plugin(tauri_plugin_dialog::init())
         // Le plugin officiel de mise à jour (voir updater.rs).
         .plugin(tauri_plugin_updater::Builder::new().build())
         // `setup` s'exécute une fois au démarrage, sur le thread principal.
@@ -330,6 +378,13 @@ pub fn run() {
             // `manage` confie l'état à Tauri, qui le fournira aux commandes.
             let pl_path = config_dir.join("pl-session.json");
             let pl_log_path = app.path().app_log_dir()?.join("pl.log");
+            let combat_plans_path = config_dir.join("combat-plans.json");
+            let combat_session_path = config_dir.join("combat-session.json");
+            let mut combat = Combat {
+                book: json_store::load(&combat_plans_path),
+                fight: json_store::load(&combat_session_path),
+            };
+            combat.fight.repair(&combat.book);
             app.manage(AppState {
                 config: Mutex::new(Config::load_or_migrate(&config_path, &previous_path)),
                 config_path,
@@ -338,6 +393,10 @@ pub fn run() {
                 pl_path,
                 pl_log_path,
                 pl_input_return: Mutex::new(None),
+                combat: Mutex::new(combat),
+                own_focus: Mutex::new(OwnFocus::default()),
+                combat_plans_path,
+                combat_session_path,
             });
             app.manage(updater::PendingUpdate::default());
             // Le thread qui écoute le clavier (voir input.rs).
@@ -359,7 +418,10 @@ pub fn run() {
             // Cherche une nouvelle version en arrière-plan (version installée seulement).
             // Une séance de PL active au dernier lancement : son bandeau revient.
             if lock(&app.state::<AppState>().pl).active {
-                show_pl_pip(app.handle(), true);
+                show_window(app.handle(), "pl-pip", true);
+            }
+            if lock(&app.state::<AppState>().combat).fight.active {
+                show_window(app.handle(), "combat-pip", true);
             }
             updater::check_in_background(app.handle());
             Ok(())
@@ -391,7 +453,12 @@ pub fn run() {
             commands::pl_state,
             commands::pl_apply,
             commands::open_pl_log_folder,
-            commands::pl_input
+            commands::pl_input,
+            commands::combat_state,
+            commands::combat_apply,
+            commands::combat_code,
+            commands::combat_preview,
+            commands::combat_save_file
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de l'application");

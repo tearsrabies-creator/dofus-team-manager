@@ -32,6 +32,9 @@ pub enum Action {
     TogglePause,
     /// « Combat terminé » de la séance de PL.
     PlFight,
+    /// Corriger le tour du combat en cours (▶ et ◀ du bandeau combat).
+    CombatNext,
+    CombatPrevious,
 }
 
 /// Quels raccourcis doivent être actifs en ce moment.
@@ -140,6 +143,16 @@ fn build_bindings(shortcuts: &Shortcuts, mode: Mode) -> (Vec<Binding>, Vec<Strin
             Action::PlFight,
             "Combat terminé".into(),
         ));
+        requests.push((
+            shortcuts.combat_next.clone(),
+            Action::CombatNext,
+            "Tour suivant".into(),
+        ));
+        requests.push((
+            shortcuts.combat_previous.clone(),
+            Action::CombatPrevious,
+            "Tour précédent".into(),
+        ));
         // Parcourir un dictionnaire donne des paires (clé, valeur).
         for (character, text) in &shortcuts.characters {
             requests.push((
@@ -236,6 +249,26 @@ mod tests {
         assert_eq!(errors, Vec::<String>::new());
         assert_eq!(bindings.len(), 1);
         assert!(matches!(bindings[0].action, Action::PlFight));
+        let (bindings, _) = build_bindings(&shortcuts, Mode::ToggleOnly);
+        assert!(bindings.is_empty());
+    }
+
+    #[test]
+    fn combat_turn_shortcuts_only_in_all_mode() {
+        let shortcuts = Shortcuts {
+            combat_next: "Control+ArrowRight".into(),
+            combat_previous: "Control+ArrowLeft".into(),
+            next: String::new(),
+            previous: String::new(),
+            ..Default::default()
+        };
+        let (bindings, errors) = build_bindings(&shortcuts, Mode::All);
+        assert_eq!(errors, Vec::<String>::new());
+        assert!(matches!(bindings[0].action, Action::CombatNext));
+        assert!(matches!(bindings[1].action, Action::CombatPrevious));
+        assert_eq!(bindings[0].label, "Tour suivant");
+        assert_eq!(bindings[1].label, "Tour précédent");
+        assert_eq!(bindings.len(), 2);
         let (bindings, _) = build_bindings(&shortcuts, Mode::ToggleOnly);
         assert!(bindings.is_empty());
     }
