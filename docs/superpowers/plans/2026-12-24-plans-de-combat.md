@@ -46,18 +46,18 @@ La spec les laisse ouvertes ; elles peuvent être revues à la relecture.
 
 ## Fichiers
 
-| Fichier | Rôle |
-| --- | --- |
-| `src-tauri/src/classes.rs` (créé) | Les 19 classes : clé, nom affiché, abréviations |
-| `src-tauri/src/combat.rs` (créé) | Plans, rôles, tours et leurs modifications (pur) |
-| `src-tauri/src/combat_turns.rs` (créé) | Combat en cours et règle de suivi des tours (pur) |
-| `src-tauri/src/combat_notes.rs` (créé) | Lecture des notes collées (pur) |
-| `src-tauri/src/combat_share.rs` (créé) | Code et fichier de partage (pur) |
-| `src-tauri/src/combat_app.rs` (créé) | Actions, état envoyé à l'interface, événement, lien avec le premier plan |
-| `src-tauri/src/json_store.rs` (créé) | Lecture / écriture sûre d'un JSON, extraite de `pl_store.rs` |
-| `src/combat.ts`, `src/combat-grid.ts`, `src/combat-tab.ts` (créés) | Types et calculs partagés, grille, onglet |
-| `combat-pip.html`, `src/combat-pip.ts` (créés) | Bandeau combat |
-| `src/pip-window.ts` | On en extrait la partie « la fenêtre colle à son contenu » |
+| Fichier                                                            | Rôle                                                                     |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `src-tauri/src/classes.rs` (créé)                                  | Les 19 classes : clé, nom affiché, abréviations                          |
+| `src-tauri/src/combat.rs` (créé)                                   | Plans, rôles, tours et leurs modifications (pur)                         |
+| `src-tauri/src/combat_turns.rs` (créé)                             | Combat en cours et règle de suivi des tours (pur)                        |
+| `src-tauri/src/combat_notes.rs` (créé)                             | Lecture des notes collées (pur)                                          |
+| `src-tauri/src/combat_share.rs` (créé)                             | Code et fichier de partage (pur)                                         |
+| `src-tauri/src/combat_app.rs` (créé)                               | Actions, état envoyé à l'interface, événement, lien avec le premier plan |
+| `src-tauri/src/json_store.rs` (créé)                               | Lecture / écriture sûre d'un JSON, extraite de `pl_store.rs`             |
+| `src/combat.ts`, `src/combat-grid.ts`, `src/combat-tab.ts` (créés) | Types et calculs partagés, grille, onglet                                |
+| `combat-pip.html`, `src/combat-pip.ts` (créés)                     | Bandeau combat                                                           |
+| `src/pip-window.ts`                                                | On en extrait la partie « la fenêtre colle à son contenu »               |
 
 ---
 
@@ -194,6 +194,7 @@ Lecture d'une ligne, dans l'ordre :
 Rôles : une classe absente du plan est créée à la fin. La k-ième ligne d'une classe pour un tour donné va au k-ième rôle de cette classe. S'il manque : on crée le rôle si la classe était absente **avant** cet import, sinon on prend le dernier. Les actions s'ajoutent aux cases existantes.
 
 - [ ] **Step 1 : écrire les tests qui échouent.**
+
   - `notes_import_without_a_loss`, sur un plan vide, avec :
 
     ```text
@@ -212,12 +213,14 @@ Rôles : une classe absente du plan est créée à la fin. La k-ième ligne d'un
     Attendu : aucune ligne illisible ; classes dans l'ordre `eliotrope, zobal, enutrof, sram, cra, huppermage, cra` ; 3 actions pour le Sram au tour 1 ; 1 action pour chaque Cra ; `turns.len() == 8` ; `turns[6].everyone == ["Manger les crêpes"]`.
 
     Mêmes formes que les notes de l'utilisateur, contenu bidon.
+
   - `existing_class_takes_extra_lines` : plan avec un seul Cra, deux lignes « Cra T1 » → un seul rôle, 2 actions.
   - `character_name_is_accepted` : rôle Sram nommé « MonSram », ligne « monsram T2 Brume ».
   - `numbered_class_targets_the_nth_role` : « Cra 2 T1 x » va au second Cra.
   - `import_adds_to_existing_cells`.
   - `unreadable_lines_are_returned` : `["Bonjour", "Dragon T1 : feu", "Cra T0 x", "Cra T99999999 x", "Cra T99999999999999999999 x", "Cra T1 :"]` sont toutes rendues, et `turns` reste vide.
   - `windows_line_endings` : `"Cra T1 x\r\nSram T1 y"` → deux actions sans `\r`.
+
 - [ ] **Step 2 : lancer** `cargo test combat_notes::`. Attendu : échec de compilation.
 - [ ] **Step 3 : implémenter**, sans expressions régulières (pas de nouvelle dépendance).
 - [ ] **Step 4 : relancer** les tests et clippy. Attendu : PASS.
@@ -311,6 +314,7 @@ Règles d'`apply` :
 
 - Consumes : `Fight::focus`, `combat_app::apply`, `CombatAction::{NextTurn, PreviousTurn}`.
 - Produces :
+
   - `own_focus.rs`, pur : `pub struct OwnFocus` (`Default`), `pub fn expect(&mut self, id: isize, now: Instant)`, `pub fn cancel(&mut self)`, `pub fn is_own(&mut self, id: isize, now: Instant) -> bool`. `is_own` est vrai pour la fenêtre attendue pendant 1 s, même plusieurs fois (Windows peut répéter l'événement) ; une autre fenêtre au premier plan annule l'attente.
   - `pub(crate) fn activate_from_app(state: &AppState, id: isize) -> Result<(), String>` dans `lib.rs` : si `id` n'est pas déjà au premier plan, `expect`, puis `game_windows::activate`, `cancel` en cas d'échec. Remplace **tous** les appels directs à `game_windows::activate` : `run_action`, `activate_window`, `pl_input`.
   - `game_windows::dofus_title(id: isize) -> Option<String>` : le titre si la fenêtre appartient à un client Dofus (et pas à DTM).

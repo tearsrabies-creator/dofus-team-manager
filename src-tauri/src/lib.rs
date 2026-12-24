@@ -12,6 +12,8 @@
 //! - `input`        : l'écoute du clavier, sur son propre thread ;
 //! - `clipboard`    : écrire dans le presse-papiers ;
 //! - `commands`     : les commandes appelables par l'interface ;
+//! - `classes`      : les classes de Dofus et leurs abréviations ;
+//! - `combat`       : les plans de combat, logique pure et testée ;
 //! - `updater`      : la mise à jour automatique ;
 //! - `tray`         : l'icône dans la zone de notification ;
 //! - `crash_log`    : le journal des problèmes ;
@@ -23,7 +25,11 @@
 //! l'interface.
 
 // `mod x;` dit au compilateur d'inclure le fichier `x.rs`.
+#[allow(dead_code)]
+mod classes;
 mod clipboard;
+#[allow(dead_code)]
+mod combat;
 mod combo;
 mod commands;
 mod config;
