@@ -42,6 +42,31 @@ pub struct Config {
     /// La classe de chaque personnage déjà vu (personnage → clé de classe,
     /// voir classes.rs), pour les plans de combat.
     pub classes: BTreeMap<String, String>,
+    /// Les parties facultatives affichées. Un fichier d'avant ce réglage
+    /// garde le PL, que tout le monde voyait.
+    #[serde(default = "Features::before_the_choice")]
+    pub features: Features,
+}
+
+/// Les parties facultatives de l'application, en plus de la gestion de
+/// l'équipe. Décochées (le cas d'une première installation), elles sont
+/// cachées et ne font rien ; leurs données restent sur le disque.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Features {
+    /// Les séances de PL.
+    pub pl: bool,
+    /// Les plans de combat.
+    pub combat: bool,
+}
+
+impl Features {
+    fn before_the_choice() -> Self {
+        Features {
+            pl: true,
+            combat: false,
+        }
+    }
 }
 
 /// Les réglages avancés.
@@ -242,6 +267,24 @@ mod tests {
         assert_eq!(new.shortcuts.pl_fight, "Control+Alt+KeyF");
         let text = serde_json::to_string(&new).unwrap();
         assert!(text.contains(r#""plFight":"Control+Alt+KeyF""#));
+    }
+
+    #[test]
+    fn existing_config_keeps_pl() {
+        // Un fichier d'avant ce réglage : personne ne perd l'onglet PL.
+        let old: Config = serde_json::from_str(r#"{ "order": ["Joueur1"] }"#).unwrap();
+        assert!(old.features.pl);
+        assert!(!old.features.combat);
+        let chosen: Config = serde_json::from_str(r#"{ "features": { "combat": true } }"#).unwrap();
+        assert!(!chosen.features.pl);
+        assert!(chosen.features.combat);
+    }
+
+    #[test]
+    fn new_install_starts_with_the_team_only() {
+        let config = Config::load(Path::new("C:/ce/fichier/n-existe-pas.json"));
+        assert_eq!(config.features, Features::default());
+        assert!(!config.features.pl && !config.features.combat);
     }
 
     #[test]

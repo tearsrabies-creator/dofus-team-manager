@@ -555,6 +555,22 @@ function showTab(tab: Tab): void {
   fireAndForget(refreshCombat());
 }
 
+/**
+ * Montre les parties choisies dans l'onglet Apparence et cache les autres.
+ * C'est Rust qui ferme leur bandeau et retire leurs raccourcis (save_config).
+ */
+function applyFeatures(): void {
+  for (const feature of ["pl", "combat"] as const) {
+    const shown = config.features[feature];
+    (el(`feature-${feature}`) as HTMLInputElement).checked = shown;
+    el(`tab-${feature}-button`).hidden = !shown;
+    // On était sur un onglet qui n'existe plus.
+    if (!shown && !el(`tab-${feature}`).hidden) showTab("team");
+  }
+  document.querySelector<HTMLElement>(".pip-kind")!.hidden = !config.features.pl;
+  if (!config.features.pl && pickedPip === "pl") pickPip("team");
+}
+
 // ---------------------------------------------------------------------------
 // Onglet Bandeau : réglages et aperçu
 //
@@ -863,6 +879,18 @@ function bindControls(): void {
     }),
   );
 
+  for (const feature of ["pl", "combat"] as const) {
+    const checkbox = el(`feature-${feature}`) as HTMLInputElement;
+    checkbox.addEventListener(
+      "change",
+      handler(async () => {
+        config.features[feature] = checkbox.checked;
+        await save();
+        applyFeatures();
+      }),
+    );
+  }
+
   const pipCheckbox = el("pip-on-minimize") as HTMLInputElement;
   pipCheckbox.checked = pipOnMinimize();
   pipCheckbox.addEventListener("change", () =>
@@ -912,6 +940,7 @@ async function start(): Promise<void> {
   // Sans configuration, rien ne peut s'afficher : on réessaie jusqu'à
   // l'obtenir (un échec ponctuel ne doit pas laisser la fenêtre vide).
   config = await retry(() => invoke<Config>("read_config"));
+  applyFeatures();
   renderShortcuts();
   // La disposition du clavier arrive plus tard (ou jamais) : on ne l'attend
   // pas, et on redessine les raccourcis quand elle est connue.

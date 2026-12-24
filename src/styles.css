@@ -1742,3 +1742,8 @@ button.combat-action[aria-checked="true"]::before {
 .combat-next-actions {
   padding-left: 24px;
 }
+
+/* Le choix du bandeau à régler disparaît quand il n'y en a qu'un. */
+.pip-kind[hidden] {
+  display: none;
+}

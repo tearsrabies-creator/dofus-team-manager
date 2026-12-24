@@ -57,7 +57,16 @@ pub fn save_config(
 ) -> Result<Vec<String>, String> {
     config.save(&state.config_path)?;
     let auto_update = config.advanced.auto_update;
+    let features = config.features;
     *crate::lock(&state.config) = config;
+    // Une partie qu'on vient de cacher s'arrête : son bandeau se ferme, et les
+    // tours ne sont plus suivis. Ses données restent.
+    if !features.pl && crate::lock(&state.pl).active {
+        crate::pl_apply(&app, PlAction::SetActive { active: false })?;
+    }
+    if !features.combat && crate::lock(&state.combat).fight.active {
+        combat_app::apply(&app, CombatAction::SetActive { active: false })?;
+    }
     // Si la mise à jour automatique vient d'être activée, on vérifie tout de
     // suite plutôt qu'au prochain lancement (sans effet si elle est coupée).
     if auto_update {

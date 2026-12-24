@@ -385,11 +385,16 @@ pub fn run() {
                 fight: json_store::load(&combat_session_path),
             };
             combat.fight.repair(&combat.book);
+            let config = Config::load_or_migrate(&config_path, &previous_path);
+            let mut pl = pl_store::load(&pl_path);
+            // Une partie cachée ne fait rien, même si elle était active.
+            pl.active &= config.features.pl;
+            combat.fight.active &= config.features.combat;
             app.manage(AppState {
-                config: Mutex::new(Config::load_or_migrate(&config_path, &previous_path)),
+                config: Mutex::new(config),
                 config_path,
                 control: Mutex::new(Control::default()),
-                pl: Mutex::new(pl_store::load(&pl_path)),
+                pl: Mutex::new(pl),
                 pl_path,
                 pl_log_path,
                 pl_input_return: Mutex::new(None),

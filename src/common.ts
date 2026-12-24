@@ -147,6 +147,8 @@ export interface Config {
   };
   // La classe de chaque personnage déjà vu (« xelor »...), retenue par Rust.
   classes: Record<string, string>;
+  // Les parties facultatives affichées (onglet Apparence).
+  features: { pl: boolean; combat: boolean };
 }
 
 // ---------------------------------------------------------------------------

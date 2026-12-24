@@ -91,7 +91,14 @@
         <button id="tab-pip-button" class="tab" type="button" role="tab" aria-controls="tab-pip">
           Bandeau
         </button>
-        <button id="tab-pl-button" class="tab" type="button" role="tab" aria-controls="tab-pl">
+        <button
+          id="tab-pl-button"
+          class="tab"
+          type="button"
+          role="tab"
+          aria-controls="tab-pl"
+          hidden
+        >
           PL
         </button>
         <button
@@ -100,6 +107,7 @@
           type="button"
           role="tab"
           aria-controls="tab-combat"
+          hidden
         >
           Combats
         </button>
@@ -558,6 +566,22 @@
       <!-- Onglet « Apparence » : la palette de couleurs et le mode jour / nuit,
            communs à la fenêtre principale et au bandeau. -->
       <div id="tab-look" class="tab-panel" role="tabpanel" aria-labelledby="tab-look-button" hidden>
+        <section>
+          <h2>Fonctions affichées</h2>
+          <p class="help">
+            Cochez seulement ce qui vous sert : le reste disparaît, avec son bandeau et ses
+            raccourcis. Rien n'est effacé, tout revient quand vous recochez.
+          </p>
+          <label class="option">
+            <input id="feature-pl" type="checkbox" />
+            Séances de PL
+          </label>
+          <label class="option">
+            <input id="feature-combat" type="checkbox" />
+            Plans de combat
+          </label>
+        </section>
+
         <section>
           <h2>Mode</h2>
           <p class="help">
