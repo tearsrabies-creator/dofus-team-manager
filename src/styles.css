@@ -1609,3 +1609,136 @@ button.link:hover {
   background: var(--active);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+
+/* --- Bandeau combat --- */
+
+/* Sa largeur se règle en l'étirant ; sa hauteur suit le contenu, qui défile
+   s'il est vraiment trop long (combat-pip.ts). */
+.combat-pip {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.combat-pip header {
+  gap: 4px;
+}
+
+.combat-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combat-pip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.combat-pip p {
+  margin: 0;
+  white-space: pre-line; /* une action par ligne */
+}
+
+.combat-note {
+  color: var(--text-muted);
+}
+
+.combat-note.error {
+  color: var(--error);
+}
+
+.combat-everyone {
+  padding: 4px 8px;
+  background: var(--active);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* Le rôle qui joue. */
+.combat-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 2px solid var(--ally);
+  border-radius: 8px;
+}
+
+.combat-now.mine {
+  border-color: var(--mine);
+}
+
+.combat-now-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ally);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.combat-now.mine .combat-now-title {
+  color: var(--mine);
+}
+
+.combat-now-title .class-badge {
+  width: 34px;
+  height: 34px;
+}
+
+.combat-you {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+
+/* Une action à cocher : toute la ligne se clique. */
+button.combat-action {
+  display: flex;
+  gap: 6px;
+  padding: 3px 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+button.combat-action:hover {
+  background: var(--active);
+}
+
+button.combat-action::before {
+  content: "☐";
+}
+
+button.combat-action[aria-checked="true"] {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+button.combat-action[aria-checked="true"]::before {
+  content: "☑";
+}
+
+/* La suite. */
+.combat-next {
+  padding: 0 4px;
+}
+
+.combat-next .role {
+  vertical-align: middle;
+}
+
+.combat-next-actions {
+  padding-left: 24px;
+}

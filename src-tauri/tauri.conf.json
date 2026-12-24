@@ -52,6 +52,22 @@
         "resizable": true,
         "maximizable": false,
         "minimizable": false
+      },
+      {
+        "label": "combat-pip",
+        "create": false,
+        "url": "combat-pip.html",
+        "title": "Dofus Team Manager — bandeau combat",
+        "width": 330,
+        "height": 120,
+        "visible": false,
+        "focusable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": true,
+        "maximizable": false,
+        "minimizable": false
       }
     ],
     "security": {

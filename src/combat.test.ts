@@ -10,6 +10,7 @@ import {
   previewText,
   roleLabel,
   selectedPlan,
+  upcoming,
 } from "./combat";
 
 const role = (id: number, className: string, more: Partial<CombatRole> = {}): CombatRole => ({
@@ -106,6 +107,46 @@ describe("selectedPlan", () => {
     const state = stateOf([]);
     expect(selectedPlan(state)?.name).toBe("Test");
     expect(selectedPlan({ ...state, plans: [] })).toBeNull();
+  });
+});
+
+describe("upcoming", () => {
+  // A (moi), B et C (amis), D (moi).
+  const roles = [role(1, "cra"), role(2, "sram"), role(3, "iop"), role(4, "feca")];
+  const next = (current: number | null, mine: Record<string, string>) => {
+    const state = stateOf(roles, { mine });
+    state.fight.current = current;
+    state.fight.turn = 2;
+    return upcoming(state, state.plans[0]).map((u) => [u.role.id, u.turn, u.mine]);
+  };
+  const both = { "1": "A", "4": "D" };
+
+  it("va jusqu'à mon prochain personnage", () => {
+    expect(next(1, both)).toEqual([
+      [2, 2, false],
+      [3, 2, false],
+      [4, 2, true],
+    ]);
+  });
+  it("passe au tour suivant en repartant du début", () => {
+    expect(next(4, both)).toEqual([[1, 3, true]]);
+  });
+  it("fait tout le tour si je n'ai qu'un personnage", () => {
+    expect(next(2, { "2": "B" })).toEqual([
+      [3, 2, false],
+      [4, 2, false],
+      [1, 3, false],
+      [2, 3, true],
+    ]);
+  });
+  it("n'annonce rien avant le premier tour détecté", () => {
+    expect(next(null, both)).toEqual([]);
+  });
+  it("donne les actions du tour annoncé", () => {
+    const state = stateOf([role(10, "cra"), role(11, "sram")], { mine: { "10": "A", "11": "B" } });
+    state.fight.current = 11;
+    state.fight.turn = 0;
+    expect(upcoming(state, state.plans[0])[0].actions).toEqual(["A", "B"]);
   });
 });
 

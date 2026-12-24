@@ -7,7 +7,7 @@ import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
 import { currentMonitor, getCurrentWindow, Window } from "@tauri-apps/api/window";
 // Import croisé avec pip-layout.ts, sans risque : seules des fonctions sont
 // utilisées, et jamais pendant le chargement des modules.
-import { pipPrefKey, type PipKind } from "./pip-layout";
+import { pipPrefKey, type AnyPip } from "./pip-layout";
 import { fitWithin, keepInside, resizeWindow, Size, toCss, toPhysical } from "./sizing";
 
 // ---------------------------------------------------------------------------
@@ -453,10 +453,10 @@ export async function restoreMain({ hidePip = true } = {}) {
 
 /**
  * Place un bandeau là où l'utilisateur l'avait laissé, ou par défaut dans le
- * coin en haut à droite de l'écran (le bandeau PL un peu plus bas, pour ne
- * pas cacher celui des comptes). Appelée par le bandeau lui-même.
+ * coin en haut à droite de l'écran (les bandeaux PL et combat plus bas, pour
+ * ne pas cacher celui des comptes). Appelée par le bandeau lui-même.
  */
-export async function placePip(kind: PipKind): Promise<void> {
+export async function placePip(kind: AnyPip): Promise<void> {
   const pip = getCurrentWindow();
   const key = pipPrefKey(kind, "position");
   const saved = savedPipPosition(key);
@@ -468,7 +468,8 @@ export async function placePip(kind: PipKind): Promise<void> {
       // Ici on travaille en pixels « physiques » (les vrais pixels de l'écran).
       const size = await pip.outerSize();
       const margin = Math.round(16 * monitor.scaleFactor);
-      const below = kind === "pl" ? Math.round(60 * monitor.scaleFactor) : 0;
+      const offset = { team: 0, pl: 60, combat: 120 }[kind];
+      const below = Math.round(offset * monitor.scaleFactor);
       await pip.setPosition(
         new PhysicalPosition(
           monitor.position.x + monitor.size.width - size.width - margin,

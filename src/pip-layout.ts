@@ -35,15 +35,21 @@ export type PipParts = { root: HTMLElement; characters: HTMLElement; tools: HTML
  */
 export type PipKind = "team" | "pl";
 
-type PipPrefName = "orientation" | "position" | `lines-${Orientation}`;
+/**
+ * Tous les bandeaux. Celui des combats a une disposition à lui
+ * (combat-pip.ts) : ni orientation, ni colonnes, mais une largeur.
+ */
+export type AnyPip = PipKind | "combat";
+
+type PipPrefName = "orientation" | "position" | "width" | `lines-${Orientation}`;
 
 /**
  * Le nom d'une préférence d'un bandeau. Le bandeau des comptes garde les
  * noms d'origine (« pip-orientation »...) pour que personne ne perde sa
- * disposition ; ceux du bandeau PL commencent par « pl- ».
+ * disposition ; les autres commencent par « pl- » ou « combat- ».
  */
-export function pipPrefKey(kind: PipKind, name: PipPrefName): string {
-  return `${kind === "pl" ? "pl-" : ""}pip-${name}`;
+export function pipPrefKey(kind: AnyPip, name: PipPrefName): string {
+  return `${kind === "team" ? "" : `${kind}-`}pip-${name}`;
 }
 
 export function readOrientation(kind: PipKind): Orientation {

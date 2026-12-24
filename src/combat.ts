@@ -169,6 +169,26 @@ export function candidates(state: CombatState, plan: CombatPlan, role: CombatRol
     .map((c) => c.name);
 }
 
+/**
+ * Ceux qui jouent après le rôle en cours, jusqu'à mon prochain personnage
+ * (inclus). Après le dernier rôle, on repart du premier, au tour suivant.
+ */
+export function upcoming(
+  state: CombatState,
+  plan: CombatPlan,
+): { role: CombatRole; turn: number; mine: boolean; actions: string[] }[] {
+  const position = plan.roles.findIndex((role) => role.id === state.fight.current);
+  if (position < 0) return [];
+  const after = plan.roles.slice(position + 1);
+  const next = [...after, ...plan.roles.slice(0, position + 1)].map((role, index) => {
+    const turn = state.fight.turn + (index < after.length ? 0 : 1);
+    const mine = state.mine[role.id] !== undefined;
+    return { role, turn, mine, actions: actionsOf(plan, turn, role.id) };
+  });
+  const me = next.findIndex((step) => step.mine);
+  return me < 0 ? next : next.slice(0, me + 1);
+}
+
 /** Le symbole et le nom d'un rôle : orange s'il est à moi, bleu sinon. */
 export function roleBadge(state: CombatState, plan: CombatPlan, role: CombatRole): HTMLElement {
   const badge = document.createElement("span");
