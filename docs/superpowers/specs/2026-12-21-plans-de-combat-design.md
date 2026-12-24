@@ -106,6 +106,8 @@ De haut en bas :
   - au premier focus du combat, le tour est 1 ;
   - si ce rôle est **avant** le dernier rôle détecté dans l'ordre de jeu, un tour est passé : tour + 1 ;
   - s'il est **le même** que le dernier rôle détecté, un tour n'est passé que si une **autre fenêtre Dofus** a eu le premier plan entre-temps. Revenir sur le Sram après un passage sur Discord ne change rien. _(choix du concepteur)_
+  - au tour 1, un rôle dont la fenêtre n'est encore jamais passée devant ne peut pas faire avancer le tour : la fenêtre d'avant servait au placement ;
+  - après ▶, le focus suivant ne compte pas ce tour une seconde fois ; ◀ annule un ▶ (et inversement), comme si on n'avait rien touché ;
   - sinon on reste au même tour ;
   - le rôle devient le rôle qui joue.
 - Quand il ne reste qu'un seul de mes personnages en vie, sa fenêtre garde le premier plan d'un tour à l'autre et Windows ne signale rien : il faut passer le tour avec ▶.
@@ -113,6 +115,7 @@ De haut en bas :
 - **Raccourcis optionnels** « Tour précédent » et « Tour suivant », dans l'onglet des raccourcis comme « combat terminé » du PL, **sans touche par défaut**. Ils marchent même quand le jeu a le focus. _(demande de l'utilisateur)_
 - Un focus sur autre chose (Discord, une fenêtre Dofus sans rôle) ne change rien.
 - **Limite connue** : si l'utilisateur affiche lui-même une fenêtre d'un personnage déjà passé (clic dans la barre des tâches), le tour avance à tort. ◀ ▶ corrigent en un clic. Une case « Suivi automatique des tours » permet de passer en tout manuel : le bandeau suit alors le personnage au premier plan, mais seul ▶ change de tour.
+- **Limite connue** : si la fenêtre du premier à jouer est déjà passée devant pendant le placement, puis celle d'un personnage qui joue après lui, rien ne distingue ce placement d'un vrai tour et le bandeau affiche « Tour 2 ». ◀ corrige, ou ↺ une fois le combat commencé.
 - Un personnage mort ou absent ne gêne pas : le cycle est repéré par l'ordre, pas par la présence de tous.
 
 ### Partage

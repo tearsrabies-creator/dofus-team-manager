@@ -32,6 +32,14 @@ pub struct Fight {
     pub last: Option<u64>,
     /// Une fenêtre Dofus sans rôle est passée devant depuis `last`.
     pub other_window: bool,
+    /// Le rôle dont la fenêtre Dofus est devant, même si c'est l'application
+    /// qui l'a affichée.
+    pub front: Option<u64>,
+    /// Les rôles déjà passés devant depuis le début du combat : au tour 1,
+    /// un rôle encore jamais vu ne peut pas être en train de rejouer.
+    pub seen: Vec<u64>,
+    /// Les tours ajoutés (▶) ou retirés (◀) à la main depuis `last`.
+    pub manual: i32,
     /// Le personnage au premier plan, s'il n'a pas de rôle dans le plan.
     pub outsider: Option<String>,
     pub checks: Vec<Check>,
@@ -48,6 +56,9 @@ impl Default for Fight {
             current: None,
             last: None,
             other_window: false,
+            front: None,
+            seen: Vec::new(),
+            manual: 0,
             outsider: None,
             checks: Vec::new(),
             auto: true,
@@ -56,31 +67,50 @@ impl Default for Fight {
 }
 
 impl Fight {
-    /// Nouveau combat : tour 1, rien de coché. Garde le plan et les réglages.
+    /// Nouveau combat : tour 1, rien de coché. Garde le plan, les réglages et
+    /// la fenêtre qui est devant : si c'est celle du premier à jouer, Windows
+    /// ne signalera pas le début de son tour.
     pub fn restart(&mut self) {
         *self = Fight {
             active: self.active,
             plan: self.plan,
             auto: self.auto,
+            front: self.front,
             ..Fight::default()
         };
     }
 
-    /// ▶. Le tour affiché est alors tenu pour juste : on oublie le dernier
-    /// rôle, pour que le prochain focus ne compte pas ce tour une 2e fois.
+    /// ▶. Le tour affiché est alors tenu pour juste : `manual` retient cette
+    /// avance, pour que le prochain focus ne compte pas ce tour une 2e fois.
     pub fn next_turn(&mut self) {
         self.turn = self.turn.saturating_add(1);
-        self.last = None;
+        self.manual = self.manual.saturating_add(1);
     }
 
-    /// ◀. Rattrape un tour compté en trop ; le dernier rôle reste connu.
+    /// ◀. Rattrape un tour compté en trop, ou annule un ▶ : l'avance retenue
+    /// diminue d'autant. Au tour 1, il n'y a rien à retirer.
     pub fn previous_turn(&mut self) {
-        self.turn = self.turn.saturating_sub(1).max(1);
+        if self.turn > 1 {
+            self.turn -= 1;
+            self.manual = self.manual.saturating_sub(1);
+        }
+    }
+
+    /// L'application a elle-même affiché la fenêtre de `role` : une simple
+    /// visite, le combat n'avance pas. On retient juste qui est devant.
+    pub fn visit(&mut self, role: Option<u64>) {
+        self.front = role;
     }
 
     /// Une fenêtre Dofus passe au premier plan : celle du rôle `role`, ou
     /// celle d'un personnage sans rôle dans ce plan (`None`).
     pub fn focus(&mut self, plan: &Plan, role: Option<u64>, character: Option<&str>) {
+        // Le rôle qui était devant a pu jouer sans que Windows le signale : sa
+        // fenêtre y était déjà. On le note au moment où une autre la remplace.
+        if let Some(before) = self.front.filter(|front| Some(*front) != role) {
+            self.mark_seen(before);
+        }
+        self.front = role;
         let Some(role) = role else {
             self.other_window = true;
             self.outsider = character.map(str::to_string);
@@ -92,14 +122,27 @@ impl Fight {
         let last = self.last.and_then(|id| plan.position(id));
         let new_turn = match (position, last) {
             (Some(now), Some(before)) => now < before || (now == before && self.other_window),
-            _ => false, // premier focus du combat, ou juste après ▶
+            _ => false, // premier focus du combat
         };
-        if self.auto && new_turn {
+        // Au tour 1, revenir en arrière vers un rôle jamais vu, c'est le vrai
+        // début du combat : la fenêtre d'avant servait au placement.
+        let placement = self.turn == 1 && !self.seen.contains(&role);
+        // ▶ a déjà compté ce tour.
+        let counted = self.manual > 0;
+        if self.auto && new_turn && !placement && !counted {
             self.turn = self.turn.saturating_add(1);
         }
         self.current = Some(role);
         self.last = Some(role);
         self.other_window = false;
+        self.manual = 0;
+        self.mark_seen(role);
+    }
+
+    fn mark_seen(&mut self, role: u64) {
+        if !self.seen.contains(&role) {
+            self.seen.push(role);
+        }
     }
 
     /// Coche ou décoche une action.
@@ -132,6 +175,8 @@ impl Fight {
         let exists = |role: &u64| plan.position(*role).is_some();
         self.current = self.current.filter(exists);
         self.last = self.last.filter(exists);
+        self.front = self.front.filter(exists);
+        self.seen.retain(exists);
         self.checks.retain(|c| exists(&c.role));
     }
 }
@@ -238,6 +283,76 @@ mod tests {
     }
 
     #[test]
+    fn placement_window_is_not_a_turn() {
+        // D a servi pendant le placement, puis le combat commence par A.
+        let (book, mut fight, [a, b, _, d]) = setup();
+        let turns = [d, a, b, d, a].map(|role| focus(&book, &mut fight, role));
+        assert_eq!(turns, [1, 1, 1, 1, 2]);
+    }
+
+    #[test]
+    fn restart_on_the_first_window_still_counts() {
+        // ↺ alors que A est déjà devant : son tour 1 n'est pas signalé.
+        let (book, mut fight, [a, b, _, d]) = setup();
+        focus(&book, &mut fight, a);
+        fight.restart();
+        let turns = [b, d, a].map(|role| focus(&book, &mut fight, role));
+        assert_eq!(turns, [1, 1, 2]);
+    }
+
+    #[test]
+    fn restart_on_the_last_window_is_not_a_turn() {
+        let (book, mut fight, [a, b, _, d]) = setup();
+        focus(&book, &mut fight, d);
+        fight.restart();
+        let turns = [a, b, d, a].map(|role| focus(&book, &mut fight, role));
+        assert_eq!(turns, [1, 1, 1, 2]);
+    }
+
+    #[test]
+    fn window_shown_by_the_app_can_play_first() {
+        // Un raccourci de l'application a affiché A, qui joue sans signal.
+        let (book, mut fight, [a, b, _, d]) = setup();
+        fight.visit(Some(a));
+        assert_eq!((fight.turn, fight.current), (1, None));
+        let turns = [b, d, a].map(|role| focus(&book, &mut fight, role));
+        assert_eq!(turns, [1, 1, 2]);
+    }
+
+    #[test]
+    fn next_then_previous_changes_nothing() {
+        let (book, mut fight, [a, b, _, d]) = setup();
+        for role in [a, b, d] {
+            focus(&book, &mut fight, role);
+        }
+        fight.next_turn();
+        fight.previous_turn();
+        assert_eq!(fight.turn, 1);
+        assert_eq!(focus(&book, &mut fight, a), 2);
+    }
+
+    #[test]
+    fn previous_then_next_changes_nothing() {
+        let (book, mut fight, [a, _, _, d]) = setup();
+        let turns = [a, d, a, d].map(|role| focus(&book, &mut fight, role));
+        assert_eq!(turns, [1, 1, 2, 2]);
+        fight.previous_turn();
+        fight.next_turn();
+        assert_eq!(focus(&book, &mut fight, a), 3);
+    }
+
+    #[test]
+    fn one_extra_next_turn_is_kept() {
+        let (book, mut fight, [a, _, _, d]) = setup();
+        focus(&book, &mut fight, a);
+        focus(&book, &mut fight, d);
+        fight.next_turn();
+        fight.next_turn();
+        fight.previous_turn();
+        assert_eq!(focus(&book, &mut fight, a), 2);
+    }
+
+    #[test]
     fn previous_turn_stops_at_one() {
         let (_, mut fight, _) = setup();
         fight.previous_turn();
@@ -271,7 +386,9 @@ mod tests {
     fn role_moved_during_fight() {
         let (mut book, mut fight, [a, b, ..]) = setup();
         focus(&book, &mut fight, a);
+        focus(&book, &mut fight, b);
         book.move_role(b, 0).unwrap(); // B joue maintenant avant A
+        assert_eq!(focus(&book, &mut fight, a), 1);
         assert_eq!(focus(&book, &mut fight, b), 2);
     }
 
@@ -320,6 +437,7 @@ mod tests {
             active: true,
             plan,
             auto: false,
+            front: Some(a), // sa fenêtre est toujours devant
             ..Default::default()
         };
         assert_eq!(fight, expected);
