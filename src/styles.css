@@ -5,7 +5,7 @@
   Chaque palette (data-palette) existe en version jour (data-theme="light")
   et nuit (data-theme="dark") ; common.ts pose ces deux attributs sur la page
   selon le choix de l'utilisateur. Les sélecteurs ne visent pas que :root :
-  les cartes de l'onglet Apparence portent aussi ces attributs pour montrer
+  les cartes de l'onglet Configuration portent aussi ces attributs pour montrer
   chaque palette en miniature.
 */
 
@@ -577,19 +577,14 @@ input.shortcut:focus {
   gap: 8px;
 }
 
-/* Section « Avancé », repliable. */
-.advanced summary {
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-}
-
-.advanced[open] summary {
-  margin-bottom: 8px;
-}
-
-.advanced .help {
+/* L'aide d'une case à cocher, juste dessous ; puis le réglage suivant. */
+.option + .help {
   margin-top: 6px;
+}
+
+.help + .option,
+.segmented + .help {
+  margin-top: 12px;
 }
 
 /* --- Onglets --- */
@@ -885,7 +880,7 @@ button.character-name .class-badge {
   padding: 1px 6px;
 }
 
-/* --- Onglet Apparence --- */
+/* --- Onglet Configuration : apparence --- */
 
 /* Trois boutons collés : celui du milieu n'a pas de coins arrondis. */
 .segmented button:not(:first-child):not(:last-child) {

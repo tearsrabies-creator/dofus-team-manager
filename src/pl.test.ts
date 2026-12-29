@@ -83,7 +83,7 @@ describe("splitShortcutErrors", () => {
     const errors = [
       "Fenêtre suivante : cette combinaison est déjà utilisée par une autre action.",
       "Combat terminé : cette combinaison est déjà utilisée par une autre action.",
-      "Combat terminé : le côté (gauche / droite) est ignoré tant que l'option avancée n'est pas cochée.",
+      "Combat terminé : le côté (gauche / droite) est ignoré tant que l'option « Distinguer les touches gauche et droite » n'est pas cochée (onglet Configuration).",
       "Impossible d'enregistrer la configuration : disque plein",
     ];
     expect(splitShortcutErrors(errors)).toEqual({

@@ -374,7 +374,7 @@ function toggleTheme(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Onglet Apparence : palette et mode jour / nuit
+// Onglet Configuration, section Apparence : palette et mode jour / nuit
 //
 // Ce sont des préférences partagées avec le bandeau, qui les relit à chaque
 // rafraîchissement (pip.ts).
@@ -532,11 +532,11 @@ function watchVisibility(): void {
 // Onglets
 // ---------------------------------------------------------------------------
 
-type Tab = "team" | "pip" | "pl" | "look";
+type Tab = "team" | "pip" | "pl" | "settings";
 
 /** Affiche un onglet (et le retient pour le prochain lancement). */
 function showTab(tab: Tab): void {
-  for (const name of ["team", "pip", "pl", "look"] as const) {
+  for (const name of ["team", "pip", "pl", "settings"] as const) {
     el(`tab-${name}`).hidden = name !== tab;
     el(`tab-${name}-button`).setAttribute("aria-selected", String(name === tab));
   }
@@ -754,7 +754,7 @@ function bindPipSettings(): void {
   el("tab-team-button").addEventListener("click", () => showTab("team"));
   el("tab-pip-button").addEventListener("click", () => showTab("pip"));
   el("tab-pl-button").addEventListener("click", () => showTab("pl"));
-  el("tab-look-button").addEventListener("click", () => showTab("look"));
+  el("tab-settings-button").addEventListener("click", () => showTab("settings"));
   el("pip-kind-team").addEventListener("click", () => pickPip("team"));
   el("pip-kind-pl").addEventListener("click", () => pickPip("pl"));
   renderPipKind();
@@ -908,7 +908,9 @@ async function start(): Promise<void> {
   applyHelp();
   bindPipSettings();
   const savedTab = readPref("main-tab");
-  showTab(savedTab === "pip" || savedTab === "pl" || savedTab === "look" ? savedTab : "team");
+  // « look » : l'ancien nom (Apparence) de l'onglet Configuration.
+  if (savedTab === "settings" || savedTab === "look") showTab("settings");
+  else showTab(savedTab === "pip" || savedTab === "pl" ? savedTab : "team");
   // La fenêtre prend la taille de son contenu, et la suit quand il change.
   fitWindowToContent(el("root"));
 

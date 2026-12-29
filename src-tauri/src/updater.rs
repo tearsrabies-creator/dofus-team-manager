@@ -1,7 +1,7 @@
 //! La mise à jour automatique, avec le plugin officiel `tauri-plugin-updater`.
 //!
-//! Uniquement si l'option « mise à jour automatique » est cochée (options
-//! avancées, désactivée par défaut).
+//! Uniquement si l'option « mise à jour automatique » est cochée (onglet
+//! Configuration, désactivée par défaut).
 //!
 //! 1. Au lancement, on demande à GitHub le fichier `latest.json` de la
 //!    dernière version publiée (adresse dans tauri.conf.json).

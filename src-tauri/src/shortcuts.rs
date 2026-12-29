@@ -102,7 +102,7 @@ pub fn sync(app: &AppHandle, force: bool) -> Vec<String> {
     if backend == Backend::Hotkeys {
         for binding in bindings.iter().filter(|b| b.combo.has_sides()) {
             errors.push(format!(
-                "{} : le côté (gauche / droite) est ignoré tant que l'option avancée n'est pas cochée.",
+                "{} : le côté (gauche / droite) est ignoré tant que l'option « Distinguer les touches gauche et droite » n'est pas cochée (onglet Configuration).",
                 binding.label
             ));
         }

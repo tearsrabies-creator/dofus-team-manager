@@ -94,8 +94,14 @@
         <button id="tab-pl-button" class="tab" type="button" role="tab" aria-controls="tab-pl">
           PL
         </button>
-        <button id="tab-look-button" class="tab" type="button" role="tab" aria-controls="tab-look">
-          Apparence
+        <button
+          id="tab-settings-button"
+          class="tab"
+          type="button"
+          role="tab"
+          aria-controls="tab-settings"
+        >
+          Configuration
         </button>
       </nav>
 
@@ -144,45 +150,12 @@
             ailleurs, les touches gardent leur effet normal. Pour en définir un, ici ou dans la
             liste : cliquez dans le champ puis appuyez sur la combinaison voulue (Échap pour
             annuler). L'interrupteur (ou le bouton ⏸) coupe tous les autres raccourcis jusqu'à ce
-            qu'on le presse à nouveau.
+            qu'on le presse à nouveau. Pour distinguer Alt gauche et Alt droit (Ctrl, Maj…), voir
+            l'onglet Configuration.
           </p>
           <div id="shortcuts" class="shortcuts"></div>
           <ul id="errors" class="errors" aria-live="polite"></ul>
         </section>
-
-        <!-- `<details>` : une section repliable, ouverte d'un clic sur son titre. -->
-        <details class="advanced">
-          <summary>Avancé</summary>
-          <label class="option">
-            <input id="distinguish-sides" type="checkbox" />
-            Distinguer les touches gauche et droite (Ctrl, Alt, Maj, Win)
-          </label>
-          <p class="help">
-            Permet par exemple d'avoir un raccourci sur Alt gauche + P et un autre sur Alt droit +
-            P. Les raccourcis Windows ne savent pas faire cette différence : l'application écoute
-            alors elle-même le clavier, et seulement quand une fenêtre Dofus ou l'application est au
-            premier plan. Une fois l'option cochée, saisissez à nouveau les raccourcis concernés.
-          </p>
-          <label class="option">
-            <input id="auto-update" type="checkbox" />
-            Mise à jour automatique
-          </label>
-          <p class="help">
-            Au lancement, l'application cherche une nouvelle version sur GitHub et la télécharge en
-            arrière-plan, puis propose de redémarrer pour l'installer. Rien n'est installé sans
-            votre accord. Désactivée par défaut : l'application ne contacte alors pas internet.
-          </p>
-          <label class="option">
-            <input id="start-minimized" type="checkbox" />
-            Lancer l'application en mode réduit
-          </label>
-          <p class="help">
-            Au lancement, la fenêtre reste cachée dans la zone de notification (près de l'horloge),
-            comme avec le bouton — : un clic sur l'icône l'affiche. Le bandeau s'ouvre à sa place si
-            « Afficher le bandeau quand l'application est masquée » est coché (onglet Bandeau).
-            Désactivé par défaut : la fenêtre s'affiche normalement.
-          </p>
-        </details>
       </div>
 
       <!-- Onglet « Bandeau » : les réglages du bandeau, avec un aperçu dessiné
@@ -412,11 +385,54 @@
         </section>
       </div>
 
-      <!-- Onglet « Apparence » : la palette de couleurs et le mode jour / nuit,
-           communs à la fenêtre principale et au bandeau. -->
-      <div id="tab-look" class="tab-panel" role="tabpanel" aria-labelledby="tab-look-button" hidden>
+      <!-- Onglet « Configuration » : les réglages de toute l'application
+           (démarrage, clavier, apparence de la fenêtre principale et des bandeaux). -->
+      <div
+        id="tab-settings"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-settings-button"
+        hidden
+      >
         <section>
-          <h2>Mode</h2>
+          <h2>Démarrage</h2>
+          <label class="option">
+            <input id="start-minimized" type="checkbox" />
+            Lancer l'application en mode réduit
+          </label>
+          <p class="help">
+            Au lancement, la fenêtre reste cachée dans la zone de notification (près de l'horloge),
+            comme avec le bouton — : un clic sur l'icône l'affiche. Le bandeau s'ouvre à sa place si
+            « Afficher le bandeau quand l'application est masquée » est coché (onglet Bandeau).
+            Désactivé par défaut : la fenêtre s'affiche normalement.
+          </p>
+          <label class="option">
+            <input id="auto-update" type="checkbox" />
+            Mise à jour automatique
+          </label>
+          <p class="help">
+            Au lancement, l'application cherche une nouvelle version sur GitHub et la télécharge en
+            arrière-plan, puis propose de redémarrer pour l'installer. Rien n'est installé sans
+            votre accord. Désactivée par défaut : l'application ne contacte alors pas internet.
+          </p>
+        </section>
+
+        <section>
+          <h2>Clavier</h2>
+          <label class="option">
+            <input id="distinguish-sides" type="checkbox" />
+            Distinguer les touches gauche et droite (Ctrl, Alt, Maj, Win)
+          </label>
+          <p class="help">
+            Permet par exemple d'avoir un raccourci sur Alt gauche + P et un autre sur Alt droit +
+            P. Les raccourcis Windows ne savent pas faire cette différence : l'application écoute
+            alors elle-même le clavier, et seulement quand une fenêtre Dofus ou l'application est au
+            premier plan. Une fois l'option cochée, saisissez à nouveau les raccourcis concernés.
+          </p>
+        </section>
+
+        <section>
+          <h2>Apparence</h2>
           <p class="help">
             Auto suit le réglage clair ou sombre de Windows. Le bouton ☾ / ☀ en haut passe aussi du
             jour à la nuit.
@@ -426,10 +442,6 @@
             <button id="mode-light" class="small" type="button">Jour</button>
             <button id="mode-dark" class="small" type="button">Nuit</button>
           </div>
-        </section>
-
-        <section>
-          <h2>Thème</h2>
           <p class="help">
             Chaque thème a une version jour (à gauche) et une version nuit (à droite). Cliquez sur
             une moitié pour choisir le thème et ce mode, ou sur le nom pour garder le mode actuel.
