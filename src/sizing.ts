@@ -70,6 +70,46 @@ export async function resizeWindow(win: SizableWindow, target: Size): Promise<Si
   return obtained;
 }
 
+/**
+ * Empêche `task` de s'exécuter deux fois en même temps : une demande reçue
+ * pendant une exécution en lance une nouvelle, une seule, juste après. La
+ * dernière exécution voit donc toujours l'état le plus récent.
+ *
+ * Indispensable pour ajuster une fenêtre à son contenu : si celui-ci change
+ * pendant un ajustement (au lancement, la liste vide qui se remplit), deux
+ * `resizeWindow` se croiseraient, et l'ancien prendrait la taille donnée par
+ * le nouveau pour un écart à corriger : la fenêtre reviendrait à l'ancienne
+ * taille, et y resterait.
+ *
+ * La promesse rendue se termine quand plus rien n'est en attente.
+ */
+export function runLatest(task: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | null = null;
+  let again = false;
+
+  async function loop(): Promise<void> {
+    try {
+      do {
+        again = false;
+        try {
+          await task();
+        } catch (error) {
+          // Une demande attend : elle a sa chance malgré cet échec.
+          if (!again) throw error;
+        }
+      } while (again);
+    } finally {
+      running = null;
+    }
+  }
+
+  return () => {
+    if (running) again = true;
+    else running = loop();
+    return running;
+  };
+}
+
 /** Vrai si `size` est l'une des tailles `sizes`, à `tolerance` pixels près. */
 export function matchesAny(size: Size, sizes: readonly Size[], tolerance = 2): boolean {
   return sizes.some(

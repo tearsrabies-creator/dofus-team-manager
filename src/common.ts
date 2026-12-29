@@ -8,7 +8,7 @@ import { currentMonitor, getCurrentWindow, Window } from "@tauri-apps/api/window
 // Import croisé avec pip-layout.ts, sans risque : seules des fonctions sont
 // utilisées, et jamais pendant le chargement des modules.
 import { pipPrefKey, type PipKind } from "./pip-layout";
-import { fitWithin, keepInside, resizeWindow, Size, toCss, toPhysical } from "./sizing";
+import { fitWithin, keepInside, resizeWindow, runLatest, Size, toCss, toPhysical } from "./sizing";
 
 // ---------------------------------------------------------------------------
 // Tâches asynchrones
@@ -392,7 +392,8 @@ function measureScrollbar(): number {
  * appelle notre fonction dès que la taille de l'élément observé change.
  */
 export function fitWindowToContent(root: HTMLElement): void {
-  const fit = async () => {
+  // `runLatest` : jamais deux ajustements à la fois (voir sizing.ts).
+  const fit = runLatest(async () => {
     const { width, height } = root.getBoundingClientRect();
     const room = await roomOnScreen();
     const { size, scroll } = room
@@ -401,7 +402,7 @@ export function fitWindowToContent(root: HTMLElement): void {
     document.documentElement.classList.toggle("scrolling", scroll);
     await setContentSize(size);
     await moveBackOnScreen();
-  };
+  });
   new ResizeObserver(handler(fit)).observe(root);
 }
 

@@ -23,7 +23,7 @@ import {
   saveLines,
   writeOrientation,
 } from "./pip-layout";
-import { matchesAny, Size } from "./sizing";
+import { matchesAny, runLatest, Size } from "./sizing";
 
 /**
  * Combien de temps sans changement de taille avant de considérer qu'on a
@@ -99,8 +99,11 @@ export function managePipWindow(
     );
   }
 
-  /** La fenêtre prend la taille du contenu, et reste entièrement sur son écran. */
-  async function fitToContent(): Promise<void> {
+  /**
+   * La fenêtre prend la taille du contenu, et reste entièrement sur son
+   * écran. `runLatest` : jamais deux ajustements à la fois (voir sizing.ts).
+   */
+  const fitToContent = runLatest(async () => {
     if (userResizing) return;
     const { width, height } = parts.root.getBoundingClientRect();
     rememberOwnSize({ width: Math.ceil(width), height: Math.ceil(height) });
@@ -112,7 +115,7 @@ export function managePipWindow(
       ownResizeEnd = Date.now();
     }
     await moveBackOnScreen();
-  }
+  });
 
   /** La fenêtre a changé de taille : à notre demande, ou par l'utilisateur. */
   function onWindowResized(): void {

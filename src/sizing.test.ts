@@ -14,6 +14,7 @@ import {
   matchesAny,
   nextRequest,
   resizeWindow,
+  runLatest,
   Size,
   SizableWindow,
   toCss,
@@ -132,6 +133,58 @@ describe("resizeWindow", () => {
     const fake = fakeWindow({ minimized: true });
     await resizeWindow(fake.win, { width: 300, height: 34 });
     expect(fake.requests).toEqual([{ width: 300, height: 34 }]);
+  });
+});
+
+describe("runLatest", () => {
+  /** Laisse passer les réponses en attente de la fausse fenêtre. */
+  const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+  it("lancement avec Dofus déjà ouvert : la fenêtre prend la taille de la liste remplie", async () => {
+    // Le cas signalé : la liste se remplit pendant le premier ajustement.
+    // Les deux se croisaient, et le premier « corrigeait » la taille donnée
+    // par le second : la fenêtre restait à la taille de la liste vide.
+    const full = { width: 1044, height: 34 };
+    let content: Size = { width: 177, height: 31 };
+    const fake = fakeWindow();
+    const slow: SizableWindow = {
+      setInnerSize: (size) => tick().then(() => fake.win.setInnerSize(size)),
+      innerSize: () => tick().then(() => fake.win.innerSize()),
+    };
+    const fit = runLatest(async () => {
+      await resizeWindow(slow, content);
+    });
+    const first = fit();
+    content = full;
+    await Promise.all([first, fit()]);
+    expect(fake.inner()).toEqual(full);
+    expect(fake.requests).toEqual([{ width: 177, height: 31 }, full]);
+  });
+
+  it("regroupe les demandes reçues pendant une exécution en une seule de plus", async () => {
+    let runs = 0;
+    const run = runLatest(async () => {
+      runs++;
+      await tick();
+    });
+    await Promise.all([run(), run(), run(), run()]);
+    expect(runs).toBe(2);
+    await run();
+    expect(runs).toBe(3);
+  });
+
+  it("un échec n'empêche ni la demande en attente, ni les suivantes", async () => {
+    let runs = 0;
+    const run = runLatest(async () => {
+      runs++;
+      await tick();
+      if (runs !== 2) throw new Error("échec");
+    });
+    await Promise.all([run(), run()]);
+    expect(runs).toBe(2);
+    await expect(run()).rejects.toThrow("échec");
+    await expect(run()).rejects.toThrow("échec");
+    expect(runs).toBe(4);
   });
 });
 
