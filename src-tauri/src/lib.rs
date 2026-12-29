@@ -338,8 +338,19 @@ pub fn run() {
             // appeler Rust avant que l'état ci-dessus existe, l'appel échouait
             // et la liste restait vide (surtout à une relance, quand la page
             // charge plus vite). Créées ici, elles trouvent tout prêt.
+            // En mode réduit, la fenêtre principale est créée cachée (jamais
+            // affichée, même un instant) ; main.ts ouvre le bandeau à sa place
+            // si l'option est cochée.
+            let start_minimized = lock(&app.state::<AppState>().config)
+                .advanced
+                .start_minimized;
             for window_config in &app.config().app.windows {
-                tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+                let mut builder =
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?;
+                if start_minimized && window_config.label == "main" {
+                    builder = builder.visible(false);
+                }
+                builder.build()?;
             }
             // Cherche une nouvelle version en arrière-plan (version installée seulement).
             // Une séance de PL active au dernier lancement : son bandeau revient.

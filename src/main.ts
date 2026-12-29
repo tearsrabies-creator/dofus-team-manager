@@ -500,20 +500,32 @@ async function hideToTray(): Promise<void> {
 }
 
 /**
+ * Lancement en mode réduit : Rust a créé la fenêtre cachée (voir lib.rs), il
+ * reste à ouvrir le bandeau comme avec le bouton —. Rien à faire si la fenêtre
+ * est visible : elle a déjà été rappelée, ou la page a été rechargée.
+ */
+async function startMinimized(): Promise<void> {
+  if (!config.advanced.startMinimized || (await getCurrentWindow().isVisible())) return;
+  await hideToTray();
+}
+
+/**
  * Quand la fenêtre principale revient (icône de la zone de notification,
  * bouton ⤢ du bandeau...), on referme le bandeau s'il avait été ouvert
  * automatiquement par le masquage. `visibilitychange` est l'événement du
- * navigateur qui signale qu'une page est cachée ou de nouveau visible.
+ * navigateur qui signale qu'une page est cachée ou de nouveau visible. On
+ * écoute aussi `focus` : une fenêtre créée cachée (lancement en mode réduit)
+ * pourrait ne pas signaler son premier affichage, mais elle reçoit le focus.
  */
 function watchVisibility(): void {
-  document.addEventListener(
-    "visibilitychange",
-    handler(async () => {
-      if (document.hidden || !pipOpenedByMinimize) return;
-      pipOpenedByMinimize = false;
-      await (await pipWindow())?.hide();
-    }),
-  );
+  const closePip = handler(async () => {
+    if (document.hidden || !pipOpenedByMinimize) return;
+    if (!(await getCurrentWindow().isVisible())) return;
+    pipOpenedByMinimize = false;
+    await (await pipWindow())?.hide();
+  });
+  document.addEventListener("visibilitychange", closePip);
+  window.addEventListener("focus", closePip);
 }
 
 // ---------------------------------------------------------------------------
@@ -844,6 +856,16 @@ function bindControls(): void {
     }),
   );
 
+  const minimizedCheckbox = el("start-minimized") as HTMLInputElement;
+  minimizedCheckbox.checked = config.advanced.startMinimized;
+  minimizedCheckbox.addEventListener(
+    "change",
+    handler(async () => {
+      config.advanced.startMinimized = minimizedCheckbox.checked;
+      await save(); // lu par Rust au prochain lancement
+    }),
+  );
+
   const pipCheckbox = el("pip-on-minimize") as HTMLInputElement;
   pipCheckbox.checked = pipOnMinimize();
   pipCheckbox.addEventListener("change", () =>
@@ -905,6 +927,7 @@ async function start(): Promise<void> {
   );
   bindControls();
   watchVisibility();
+  fireAndForget(startMinimized());
   // L'aperçu du bandeau PL suit la séance.
   fireAndForget(startPlTab(renderPipPreview));
   // Le rafraîchissement régulier démarre avant tout appel qui pourrait

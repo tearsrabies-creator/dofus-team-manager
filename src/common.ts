@@ -141,6 +141,8 @@ export interface Config {
     distinguishSides: boolean;
     // Chercher les nouvelles versions au lancement (désactivé par défaut).
     autoUpdate: boolean;
+    // Lancer l'application cachée dans la zone de notification (désactivé par défaut).
+    startMinimized: boolean;
   };
 }
 

@@ -52,6 +52,9 @@ pub struct Advanced {
     /// updater.rs). Désactivé par défaut : rien n'est demandé à internet
     /// tant que l'utilisateur ne l'a pas choisi.
     pub auto_update: bool,
+    /// Lancer l'application en mode réduit : fenêtre principale cachée, dans
+    /// la zone de notification (voir lib.rs). Désactivé par défaut.
+    pub start_minimized: bool,
 }
 
 /// Les raccourcis, écrits comme « Control+Tab » ou « Alt+Digit1 ».
@@ -201,6 +204,18 @@ mod tests {
         let config: Config =
             serde_json::from_str(r#"{ "advanced": { "distinguishSides": true } }"#).unwrap();
         assert!(!config.advanced.auto_update);
+    }
+
+    #[test]
+    fn start_minimized_off_by_default() {
+        // Un fichier écrit avant l'existence de l'option : lancement standard.
+        let old: Config =
+            serde_json::from_str(r#"{ "advanced": { "autoUpdate": true } }"#).unwrap();
+        assert!(!old.advanced.start_minimized);
+        // Le nom utilisé par l'interface (common.ts).
+        let config: Config =
+            serde_json::from_str(r#"{ "advanced": { "startMinimized": true } }"#).unwrap();
+        assert!(config.advanced.start_minimized);
     }
 
     #[test]
